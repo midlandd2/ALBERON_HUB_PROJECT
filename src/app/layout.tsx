@@ -2,8 +2,12 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Alberon Hub',
-  description: 'Atlas vivo, enciclopédia canônica e sincronização do mundo de Alberon',
+  title: {
+    default: 'Alberon Hub',
+    template: '%s | Alberon Hub',
+  },
+  description:
+    'Atlas vivo híbrido, enciclopédia canônica, linha do tempo Gariana e sincronização bidirecional com Google Docs.',
 };
 
 export default function RootLayout({
@@ -13,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className="min-h-screen bg-stone-950 text-stone-100 antialiased">
+      <body className="min-h-screen bg-stone-950 font-sans text-stone-100 antialiased selection:bg-amber-500/30 selection:text-amber-100">
         {children}
       </body>
     </html>
