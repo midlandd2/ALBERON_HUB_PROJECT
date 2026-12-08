@@ -622,7 +622,16 @@ export interface SeedEntitySpec {
   canonStatus: CanonStatus;
   isSecret?: boolean;
   aliases?: string[];
+  primaryDocId?: string;
 }
+
+const DOC_ALBERON_SESSOES = '1sFKuMhopxGv_Y-pNWn_8LgG6iKQXYpkQqpp2X9jv6vo';
+const DOC_RACAS_DE_ALBERON = '1TgkVxp4SYbSADafq209Rgqq9t0geyvi2-roWX_uhqFU';
+const DOC_PANTEAO_DE_ALBERON = '1mx5KL-NJ-gUtuPpQSX9PEGWPGASi3zl5tUeIzZzR_wA';
+const DOC_IMPERIO_TALOSIANO = '1PVHS6kJZfj75IsKKcaD0qQ3r3KccCMMUuycFQfQjpvg';
+const DOC_HISTORIA_DRACONIANA = '1m3BRoICLwVXygQWKzur64rhq23Pg5YlgWr1WpUyavpE';
+const DOC_OS_ANOES = '1SpuyHwSpXLUp0p40SgRWAeGm9u1_o8HAKTvRqHNkbDA';
+const DOC_FACCOES_E_POLITICAS = '1rm1bUcxZLxA2VryfSCAkozWY6n2l6o4vpg3kbBvPuQ4';
 
 export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
   {
@@ -633,6 +642,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Regime imperial militarista fundado por Talos em 1 E.E. após o golpe contra Tylor Lavellan; controla o norte e o centro do continente e ocupa Stonehaven em 84 E.E.',
     canonStatus: 'CONFIRMADO',
     aliases: ['Império'],
+    primaryDocId: DOC_IMPERIO_TALOSIANO,
   },
   {
     slug: 'hoste-de-zothar',
@@ -642,6 +652,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Coalizão militar dos reinos do sul em mobilização em 84 E.E. para retomar Stonehaven do Império Talosiano.',
     canonStatus: 'CONFIRMADO',
     aliases: ['Reinos do Sul', 'Hoste'],
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
   {
     slug: 'igreja-dos-nove-divinos',
@@ -652,6 +663,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
     canonStatus: 'CONFIRMADO',
     isSecret: false,
     aliases: ['Igreja dos Nove', 'Nove Divinos'],
+    primaryDocId: DOC_PANTEAO_DE_ALBERON,
   },
   {
     slug: 'folha-de-prata',
@@ -661,6 +673,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Organização rebelde que rejeita tanto a Hoste quanto o Império (com prioridade atual contra o Império), acolhe perseguidos e atua a partir de Sino da Lua.',
     canonStatus: 'CONFIRMADO',
     isSecret: false,
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
   {
     slug: 'pentaculo-de-cairus',
@@ -670,6 +683,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Conselho das cinco famílias industriais que governam formalmente Cairus em 84 E.E. (De Vern, D\'Aubigne, Valcourt, Montclair e Rousseau), sob forte influência de Valerius Twinford.',
     canonStatus: 'CONFIRMADO',
     aliases: ['Pentáculo'],
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
   {
     slug: 'associacao-twinford',
@@ -679,6 +693,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Conglomerado mercantil e de inteligência dirigido por Valerius Twinford; concentra crédito, distribuição continental (inclusive para ambos os lados da guerra) e rede de espiões.',
     canonStatus: 'CONFIRMADO',
     aliases: ['Twinford'],
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
   {
     slug: 'culto-de-plaxus',
@@ -689,6 +704,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
     canonStatus: 'CONFIRMADO',
     isSecret: true,
     aliases: ['Puristas de Plaxus'],
+    primaryDocId: DOC_HISTORIA_DRACONIANA,
   },
   // Pentacle Houses
   {
@@ -699,6 +715,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Casa do Pentáculo de Cairus especializada em manufatura de luxo e tecidos encantados, liderada pelo patriarca Jean-Luca De Vern.',
     canonStatus: 'CAMPANHA',
     aliases: ['Casa De Vern'],
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
   {
     slug: 'casa-daubigne',
@@ -708,6 +725,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Casa do Pentáculo de Cairus dedicada à metalurgia e siderurgia pesada; setor mais beligerante, favorável à repressão das greves.',
     canonStatus: 'CAMPANHA',
     aliases: ["Casa D'Aubigne"],
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
   {
     slug: 'casa-valcourt',
@@ -717,6 +735,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Casa do Pentáculo de Cairus responsável por geração de energia e mecanismos, comandada pelo patriarca Octave Valcourt.',
     canonStatus: 'CAMPANHA',
     aliases: ['Casa Valcourt'],
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
   {
     slug: 'casa-montclair',
@@ -726,6 +745,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Casa do Pentáculo de Cairus que controla imprensa, propaganda e transportes portuários.',
     canonStatus: 'CAMPANHA',
     aliases: ['Casa Montclair'],
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
   {
     slug: 'casa-rousseau',
@@ -735,6 +755,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Casa do Pentáculo de Cairus voltada à agricultura, depósitos de alimentos e pesquisa agronômica discreta.',
     canonStatus: 'CAMPANHA',
     aliases: ['Casa Rousseau'],
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
   // Key characters for typed relations & questions
   {
@@ -744,6 +765,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
     summary:
       'Diretor da Associação Twinford que exerce influência decisiva sobre o Pentáculo de Cairus e mantém rede de espiões no continente.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
   },
   {
     slug: 'jean-luca-de-vern',
@@ -752,6 +774,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
     summary:
       'Patriarca da Casa De Vern com assento no Pentáculo; utiliza o discurso da pureza de linhagem e ordenou a captura da filha Lisolett.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
   },
   {
     slug: 'alfonse-de-vern',
@@ -760,6 +783,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
     summary:
       'Filho fora do matrimônio de Jean-Luca De Vern; capturou sua meia-irmã Lisolett e a levou a Cairus em 84 E.E.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
   },
   {
     slug: 'lisolett-de-vern',
@@ -769,6 +793,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Filha de Jean-Luca e Aveline, integrante da Folha de Prata sob o sobrenome falso Oatgrave; capturada por Alfonse e mantida em cativeiro em Cairus em 84 E.E.',
     canonStatus: 'CONFIRMADO',
     aliases: ['Lisolett Oatgrave'],
+    primaryDocId: DOC_ALBERON_SESSOES,
   },
   {
     slug: 'litch',
@@ -778,6 +803,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Tiefling mago de necromancia e magia de sangue na Folha de Prata; antigo protegido de Valerius Twinford e um dos dois únicos rebeldes cientes da aliança com o Culto de Plaxus.',
     canonStatus: 'CONFIRMADO',
     isSecret: true,
+    primaryDocId: DOC_ALBERON_SESSOES,
   },
   // Dedicated secret lore topics (isSecret: true)
   {
@@ -788,6 +814,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Em segredo, a Igreja dos Nove Divinos busca apagar outras crenças e unificar Alberon sob uma única religião; para a instituição, a fé é uma arma e meio de controle continental.',
     canonStatus: 'CONFIRMADO',
     isSecret: true,
+    primaryDocId: DOC_PANTEAO_DE_ALBERON,
   },
   {
     slug: 'alianca-secreta-folha-culto-plaxus',
@@ -797,6 +824,7 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
       'Aliança clandestina entre a liderança da Folha de Prata e remanescentes do Culto de Plaxus: três cultistas atuam sob supervisão de Varis Liadon em um projeto de supersoldados, conhecida apenas por Varis e Litch.',
     canonStatus: 'CONFIRMADO',
     isSecret: true,
+    primaryDocId: DOC_FACCOES_E_POLITICAS,
   },
 ];
 
@@ -806,6 +834,7 @@ export interface SeedMapLocationSpec {
   entityType: 'settlement' | 'region';
   summary: string;
   canonStatus: CanonStatus;
+  primaryDocId?: string;
   placementStatus: 'PLACED' | 'UNPLACED';
   xNorm: number | null;
   yNorm: number | null;
@@ -835,6 +864,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Fortaleza setentrional do Império Talosiano nas montanhas nevadas do norte.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_IMPERIO_TALOSIANO,
     placementStatus: 'PLACED',
     xNorm: 410,
     yNorm: 45,
@@ -849,6 +879,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Cidade conquistada pelo Império Talosiano em 15 E.E. com baixas mínimas antes da marcha contra Nova Ishvalda.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_IMPERIO_TALOSIANO,
     placementStatus: 'PLACED',
     xNorm: 700,
     yNorm: 95,
@@ -863,6 +894,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Capital imperial de Alberon, antigo reino de Tylor Lavellan e sede do golpe frustrado em 84 E.E.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_IMPERIO_TALOSIANO,
     placementStatus: 'PLACED',
     xNorm: 580,
     yNorm: 175,
@@ -877,6 +909,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Metrópole restaurada sob autoridade imperial após o cerco de 15 E.E.; integra tieflings e refugiados.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_IMPERIO_TALOSIANO,
     placementStatus: 'PLACED',
     xNorm: 405,
     yNorm: 215,
@@ -891,6 +924,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Cidade oriental conquistada pelo Império após a crise de sucessão (25–33 E.E.).',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_IMPERIO_TALOSIANO,
     placementStatus: 'PLACED',
     xNorm: 830,
     yNorm: 220,
@@ -905,6 +939,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Antiga capital anã caída em 2 E.E. (inferido) na primeira grande investida do Império Talosiano.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_OS_ANOES,
     placementStatus: 'PLACED',
     xNorm: 690,
     yNorm: 330,
@@ -919,6 +954,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Cidade portuária independente na costa leste com acordo comercial com o Império; local da morte de Gren.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_IMPERIO_TALOSIANO,
     placementStatus: 'PLACED',
     xNorm: 860,
     yNorm: 335,
@@ -933,6 +969,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'region',
     summary: 'Reino do sul na costa oeste enfrentando crise política e ameaça de ataque imperial após a queda de Stonehaven.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'PLACED',
     xNorm: 335,
     yNorm: 350,
@@ -953,6 +990,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Cidade central cuja queda na Sessão 1 (84 E.E.) desencadeou a mobilização da Hoste de Zothar e a Marcha da Luz.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'PLACED',
     xNorm: 560,
     yNorm: 390,
@@ -973,6 +1011,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Fortaleza meridional ligada à Hoste de Zothar; forças convocadas em 84 E.E. para retomar Stonehaven.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'PLACED',
     xNorm: 395,
     yNorm: 460,
@@ -987,6 +1026,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Cidade ao sul onde os aventureiros iniciaram ligados à Guilda Raposa Solar de Erich Bluebone.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'PLACED',
     xNorm: 615,
     yNorm: 490,
@@ -1001,6 +1041,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Maior cidade-estado de Alberon; plutocracia governada pelo Pentáculo das cinco famílias industriais sob influência da Associação Twinford.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'PLACED',
     xNorm: 475,
     yNorm: 580,
@@ -1015,6 +1056,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Reino do sul erguido sobre o local da antiga capital draconata onde o corpo de Zargarun permanece selado.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_HISTORIA_DRACONIANA,
     placementStatus: 'PLACED',
     xNorm: 335,
     yNorm: 650,
@@ -1029,6 +1071,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Cidade no Deserto de Val-Thur/Shahira ligada ao refúgio de tieflings e aos povos neutros do deserto.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_RACAS_DE_ALBERON,
     placementStatus: 'PLACED',
     xNorm: 135,
     yNorm: 130,
@@ -1043,6 +1086,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Assentamento ocidental no deserto entre os povos neutros.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_RACAS_DE_ALBERON,
     placementStatus: 'PLACED',
     xNorm: 55,
     yNorm: 210,
@@ -1057,6 +1101,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Cidade portuária na baía ocidental alinhada aos povos neutros do deserto.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_RACAS_DE_ALBERON,
     placementStatus: 'PLACED',
     xNorm: 190,
     yNorm: 315,
@@ -1071,6 +1116,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'region',
     summary: 'Vasta região desértica a noroeste habitada pelos tabaxis e povos neutros na guerra continental.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_RACAS_DE_ALBERON,
     placementStatus: 'PLACED',
     xNorm: 115,
     yNorm: 60,
@@ -1085,6 +1131,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'region',
     summary: 'Mata densa entre Nartiria, Vollodir e Pearis atravessada na caçada imperial a Gren Redsteam.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'PLACED',
     xNorm: 720,
     yNorm: 235,
@@ -1099,6 +1146,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'region',
     summary: 'Floresta ao sul de Blackthorn onde vivem os elfos Talêm (Keanelis) e ocorreram confrontos com gnolls.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'PLACED',
     xNorm: 655,
     yNorm: 525,
@@ -1115,6 +1163,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Prisão onde Thaeldan, o Libertário, e Leoros permanecem detidos em 84 E.E.; localização exata ainda não definida no mapa.',
     canonStatus: 'INCERTO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'UNPLACED',
     xNorm: null,
     yNorm: null,
@@ -1129,6 +1178,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Localidade em Blackwood próxima à base rebelde da Folha de Prata; ponto exato no mapa ainda não fixado.',
     canonStatus: 'INCERTO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'UNPLACED',
     xNorm: null,
     yNorm: null,
@@ -1143,6 +1193,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Localidade citada no mapa 84 E.E. cuja posição cartográfica exata permanece a definir.',
     canonStatus: 'INCERTO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'UNPLACED',
     xNorm: null,
     yNorm: null,
@@ -1157,6 +1208,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Assentamento de Blackwood já sob controle imperial na Sétima Sessão (84 E.E.); posição cartográfica exata a definir.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'UNPLACED',
     xNorm: null,
     yNorm: null,
@@ -1177,6 +1229,7 @@ export const ALBERON_MAP_LOCATIONS: SeedMapLocationSpec[] = [
     entityType: 'settlement',
     summary: 'Assentamento de Blackwood já sob controle imperial na Sétima Sessão (84 E.E.); posição cartográfica exata a definir.',
     canonStatus: 'CONFIRMADO',
+    primaryDocId: DOC_ALBERON_SESSOES,
     placementStatus: 'UNPLACED',
     xNorm: null,
     yNorm: null,
@@ -1364,6 +1417,49 @@ export const ALBERON_ENTITY_RELATIONS: SeedRelationSpec[] = [
     metadata: {},
     canonStatus: 'CONFIRMADO',
     isSecret: true,
+  },
+  // Regional & settlement containment links
+  {
+    fromSlug: 'turnarus',
+    toSlug: 'blackwood',
+    relationType: 'located_in',
+    metadata: { note: 'Assentamento de Blackwood' },
+    canonStatus: 'CONFIRMADO',
+  },
+  {
+    fromSlug: 'oatgrave',
+    toSlug: 'blackwood',
+    relationType: 'located_in',
+    metadata: { note: 'Assentamento de Blackwood' },
+    canonStatus: 'CONFIRMADO',
+  },
+  {
+    fromSlug: 'sino-da-lua',
+    toSlug: 'blackwood',
+    relationType: 'located_in',
+    metadata: { note: 'Localidade em Blackwood próxima à base da Folha de Prata' },
+    canonStatus: 'CONFIRMADO',
+  },
+  {
+    fromSlug: 'shahira',
+    toSlug: 'deserto-de-val-thur',
+    relationType: 'located_in',
+    metadata: { note: 'Cidade no Deserto de Val-Thur' },
+    canonStatus: 'CONFIRMADO',
+  },
+  {
+    fromSlug: 'shaican',
+    toSlug: 'deserto-de-val-thur',
+    relationType: 'located_in',
+    metadata: { note: 'Assentamento ocidental no Deserto de Val-Thur' },
+    canonStatus: 'CONFIRMADO',
+  },
+  {
+    fromSlug: 'pentaculo-de-cairus',
+    toSlug: 'cairus',
+    relationType: 'governs',
+    metadata: { note: 'Governo formal da cidade-estado de Cairus' },
+    canonStatus: 'CONFIRMADO',
   },
 ];
 

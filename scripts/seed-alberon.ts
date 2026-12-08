@@ -9,6 +9,7 @@ import {
   entities,
   entityEraStates,
   entityRelations,
+  entitySources,
   eras,
   mapMarkers,
   maps,
@@ -67,6 +68,7 @@ export interface SeedAlberonResult {
   markersCount: number;
   eraStatesCount: number;
   relationsCount: number;
+  entitySourcesCount: number;
   timelineEventsCount: number;
   openQuestionsCount: number;
   liveDocsSynced: number;
@@ -240,6 +242,8 @@ export async function seedAlberonWorld(
   }
 
   let liveDocsSynced = 0;
+  const bindingIdByGoogleDocId = new Map<string, string>();
+  const bindingHashByGoogleDocId = new Map<string, string | null>();
   const docsAdapter =
     options.skipLiveDocs
       ? null
@@ -281,6 +285,7 @@ export async function seedAlberonWorld(
       liveDocsSynced += 1;
     }
 
+    const bindingId = existingBinding?.id ?? `doc-${spec.googleDocId}`;
     if (existingBinding) {
       await db
         .update(docBindings)
@@ -297,7 +302,7 @@ export async function seedAlberonWorld(
         .where(eq(docBindings.id, existingBinding.id));
     } else {
       await db.insert(docBindings).values({
-        id: `doc-${spec.googleDocId}`,
+        id: bindingId,
         worldId,
         googleDocId: spec.googleDocId,
         title: spec.title,
@@ -311,10 +316,19 @@ export async function seedAlberonWorld(
         lastSyncedText,
       });
     }
+    bindingIdByGoogleDocId.set(spec.googleDocId, bindingId);
+    bindingHashByGoogleDocId.set(spec.googleDocId, lastSyncedHash);
   }
 
   // 5. Entities (Factions, Houses, Characters + Map Locations)
   const entityIdBySlug = new Map<string, string>();
+  const entitySourceSpecs: Array<{
+    slug: string;
+    entityId: string;
+    primaryDocId?: string;
+    excerptMd: string;
+    canonStatus: string;
+  }> = [];
 
   for (const spec of ALBERON_FACTIONS_AND_HOUSE_ENTITIES) {
     const [existing] = await db
@@ -340,6 +354,13 @@ export async function seedAlberonWorld(
       });
     }
     entityIdBySlug.set(spec.slug, id);
+    entitySourceSpecs.push({
+      slug: spec.slug,
+      entityId: id,
+      primaryDocId: spec.primaryDocId,
+      excerptMd: spec.summary,
+      canonStatus: spec.canonStatus,
+    });
   }
 
   for (const loc of ALBERON_MAP_LOCATIONS) {
@@ -366,6 +387,46 @@ export async function seedAlberonWorld(
       });
     }
     entityIdBySlug.set(loc.slug, id);
+    entitySourceSpecs.push({
+      slug: loc.slug,
+      entityId: id,
+      primaryDocId: loc.primaryDocId,
+      excerptMd: loc.summary,
+      canonStatus: loc.canonStatus,
+    });
+  }
+
+  // 5b. Initial entity_sources provenance (idempotent: only insert when absent)
+  let entitySourcesCount = 0;
+  for (const srcSpec of entitySourceSpecs) {
+    if (!srcSpec.primaryDocId) continue;
+    const docBindingId = bindingIdByGoogleDocId.get(srcSpec.primaryDocId);
+    if (!docBindingId) continue;
+
+    const [existingSource] = await db
+      .select({ id: entitySources.id })
+      .from(entitySources)
+      .where(
+        and(
+          eq(entitySources.entityId, srcSpec.entityId),
+          eq(entitySources.docBindingId, docBindingId)
+        )
+      )
+      .limit(1);
+
+    if (!existingSource) {
+      await db.insert(entitySources).values({
+        id: `src-alberon-${srcSpec.slug}`,
+        worldId,
+        entityId: srcSpec.entityId,
+        docBindingId,
+        excerptMd: srcSpec.excerptMd,
+        canonStatus: srcSpec.canonStatus,
+        lastReconciledHash:
+          bindingHashByGoogleDocId.get(srcSpec.primaryDocId) ?? 'seed-initial',
+      });
+    }
+    entitySourcesCount += 1;
   }
 
   // 6. Maps (continent + Cairus panorama)
@@ -736,6 +797,7 @@ export async function seedAlberonWorld(
     markersCount,
     eraStatesCount,
     relationsCount,
+    entitySourcesCount,
     timelineEventsCount: ALBERON_TIMELINE_EVENTS.length,
     openQuestionsCount: ALBERON_OPEN_QUESTIONS.length,
     liveDocsSynced,
@@ -778,7 +840,7 @@ async function main(): Promise<void> {
     console.log(`  - Doc bindings: ${result.docBindingsCount} (live synced: ${result.liveDocsSynced})`);
     console.log(`  - Entities: ${result.entitiesCount}`);
     console.log(`  - Maps: ${result.mapsCount}, Markers: ${result.markersCount}`);
-    console.log(`  - Era states: ${result.eraStatesCount}, Relations: ${result.relationsCount}`);
+    console.log(`  - Era states: ${result.eraStatesCount}, Relations: ${result.relationsCount}, Entity sources: ${result.entitySourcesCount}`);
     console.log(`  - Timeline events: ${result.timelineEventsCount}, Open questions: ${result.openQuestionsCount}`);
   } finally {
     db.$client.close();

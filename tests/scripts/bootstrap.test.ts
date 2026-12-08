@@ -11,6 +11,7 @@ import {
   entities,
   entityEraStates,
   entityRelations,
+  entitySources,
   eras,
   mapMarkers,
   maps,
@@ -195,6 +196,33 @@ describe('Alberon bootstrap scripts', () => {
     const relationRows = await db.select().from(entityRelations);
     expect(relationRows.length).toBeGreaterThan(0);
 
+    // Blackwood must have located_in containment relations for turnarus, oatgrave, and sino-da-lua
+    const blackwood = entityRows.find((e) => e.slug === 'blackwood');
+    expect(blackwood).toBeDefined();
+    for (const childSlug of ['turnarus', 'oatgrave', 'sino-da-lua']) {
+      const child = entityRows.find((e) => e.slug === childSlug);
+      expect(child).toBeDefined();
+      expect(
+        relationRows.some(
+          (r) =>
+            r.fromEntityId === child!.id &&
+            r.toEntityId === blackwood!.id &&
+            r.relationType === 'located_in'
+        )
+      ).toBe(true);
+    }
+
+    // entity_sources must be populated for seeded entities so Encyclopedia pages show provenance Docs
+    const sourceRows = await db.select().from(entitySources);
+    expect(sourceRows.length).toBe(entityRows.length);
+    const blackwoodSources = sourceRows.filter(
+      (s) => s.entityId === blackwood!.id
+    );
+    expect(blackwoodSources).toHaveLength(1);
+    expect(
+      bindingRows.some((b) => b.id === blackwoodSources[0].docBindingId)
+    ).toBe(true);
+
     const eraStateRowsBefore = await db.select().from(entityEraStates);
     expect(eraStateRowsBefore.length).toBeGreaterThan(0);
 
@@ -256,6 +284,9 @@ describe('Alberon bootstrap scripts', () => {
     );
     expect(await db.select().from(entityRelations)).toHaveLength(
       relationRows.length
+    );
+    expect(await db.select().from(entitySources)).toHaveLength(
+      sourceRows.length
     );
   });
 
