@@ -224,6 +224,9 @@ export async function pullDocsForWorld(
         ? `${aba1Text}\n${strippedHub.cleanedText}`
         : aba1Text
     );
+    if (binding.lastSyncedHash === newHash) {
+      continue;
+    }
     const dedupeKey = `${binding.id}::${newHash}`;
     if (existingPendingHashes.has(dedupeKey)) {
       continue;

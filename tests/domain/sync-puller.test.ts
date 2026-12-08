@@ -402,4 +402,86 @@ describe('pullDocsForWorld (Fluxo B)', () => {
 
     db.$client.close();
   });
+
+  it('does not loop on approved GOOGLE_DOC_DIFF when Registros do Hub retains non-HUB-ENTRY manual text', async () => {
+    const baseAba1 = '# Geografia de Alberon\nStonehaven é a capital do norte.';
+    const db = await seedPullFixture(baseAba1);
+
+    const docsAdapter: DocsSyncAdapter = {
+      mode: 'google-oauth',
+      getDocMetadata: vi.fn(async () => ({
+        revisionId: 'rev-30',
+        modifiedTime: '2026-12-08T15:00:00.000Z',
+      })),
+      readDocWithTabs: vi.fn(async () => ({
+        googleDocId: 'gdoc-geografia',
+        title: 'Geografia de Alberon',
+        revisionId: 'rev-30',
+        modifiedTime: '2026-12-08T15:00:00.000Z',
+        tabs: [
+          {
+            tabId: 't.0',
+            title: 'Aba 1',
+            text: baseAba1,
+          },
+          {
+            tabId: 't.hub',
+            title: 'Registros do Hub',
+            text: '# Registros do Hub\n\nNota manual adicionada pelo mestre.',
+          },
+        ],
+      })),
+      ensureHubTab: vi.fn(),
+      appendToTab: vi.fn(),
+      createDocInFolder: vi.fn(),
+    };
+
+    const aiExtractSpy = vi.fn(async (): Promise<ExtractionResult> => ({
+      summary: 'Nota manual em Registros do Hub incorporada.',
+      entitiesToUpsert: [],
+      eraStates: [],
+      relations: [],
+      timelineEvents: [],
+      questionUpdates: [],
+      canonConflicts: [],
+      docWrites: [],
+    }));
+    const aiClient: TextExtractorClient = {
+      extract: aiExtractSpy,
+    };
+
+    // First pull detects the new manual non-HUB-ENTRY text and creates 1 proposal
+    const firstPull = await pullDocsForWorld({
+      db,
+      worldId: 'w-alberon',
+      docsAdapter,
+      aiClient,
+    });
+    expect(firstPull.changedDocs).toBe(1);
+    expect(firstPull.createdProposals).toHaveLength(1);
+    expect(aiExtractSpy).toHaveBeenCalledTimes(1);
+
+    // Approve the proposal (updates binding.lastSyncedHash to diffMeta.newHash)
+    const applyRes = await applyProposal({
+      db,
+      worldId: 'w-alberon',
+      proposalId: firstPull.createdProposals[0].id,
+      docsAdapter,
+    });
+    expect(applyRes.proposalStatus).toBe('APPROVED');
+
+    // Subsequent pull with unchanged manual text in Registros do Hub must produce 0 proposals
+    const subsequentPull = await pullDocsForWorld({
+      db,
+      worldId: 'w-alberon',
+      docsAdapter,
+      aiClient,
+    });
+    expect(subsequentPull.checkedDocs).toBe(1);
+    expect(subsequentPull.changedDocs).toBe(0);
+    expect(subsequentPull.createdProposals).toHaveLength(0);
+    expect(aiExtractSpy).toHaveBeenCalledTimes(1);
+
+    db.$client.close();
+  });
 });
