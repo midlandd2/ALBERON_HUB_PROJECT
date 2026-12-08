@@ -77,10 +77,19 @@ export interface OAuthCredentialsPayload {
   expiry_date?: number | null;
 }
 
+export interface OAuth2ClientLike {
+  setCredentials(credentials: OAuthCredentialsPayload): void;
+  on(
+    event: 'tokens',
+    listener: (tokens: OAuthCredentialsPayload) => void
+  ): unknown;
+}
+
 export interface GoogleOAuthSyncAdapterOptions {
   env?: EnvConfig;
   db?: AppDatabase;
   accountEmail?: string;
+  oauth2Client?: OAuth2ClientLike;
   docsClient?: DocsApiClient;
   driveClient?: DriveApiClient;
 }
@@ -145,6 +154,7 @@ export class GoogleOAuthSyncAdapter implements DocsSyncAdapter {
   private readonly env?: EnvConfig;
   private readonly db?: AppDatabase;
   private readonly accountEmail: string;
+  private readonly oauth2Client?: OAuth2ClientLike;
   private docsClient?: DocsApiClient;
   private driveClient?: DriveApiClient;
   private initPromise?: Promise<void>;
@@ -153,6 +163,7 @@ export class GoogleOAuthSyncAdapter implements DocsSyncAdapter {
     this.env = options.env;
     this.db = options.db;
     this.accountEmail = options.accountEmail ?? 'midlandd2@gmail.com';
+    this.oauth2Client = options.oauth2Client;
     this.docsClient = options.docsClient;
     this.driveClient = options.driveClient;
   }
@@ -161,7 +172,7 @@ export class GoogleOAuthSyncAdapter implements DocsSyncAdapter {
     docs: DocsApiClient;
     drive: DriveApiClient;
   }> {
-    if (this.docsClient && this.driveClient) {
+    if (this.docsClient && this.driveClient && !this.oauth2Client) {
       return { docs: this.docsClient, drive: this.driveClient };
     }
 
@@ -184,11 +195,13 @@ export class GoogleOAuthSyncAdapter implements DocsSyncAdapter {
       );
     }
 
-    const oauth2Client = new google.auth.OAuth2(
-      this.env.GOOGLE_CLIENT_ID,
-      this.env.GOOGLE_CLIENT_SECRET,
-      this.env.GOOGLE_REDIRECT_URI
-    );
+    const oauth2Client: OAuth2ClientLike =
+      this.oauth2Client ??
+      new google.auth.OAuth2(
+        this.env.GOOGLE_CLIENT_ID,
+        this.env.GOOGLE_CLIENT_SECRET,
+        this.env.GOOGLE_REDIRECT_URI
+      );
 
     if (this.db) {
       const rows = await this.db
@@ -204,41 +217,51 @@ export class GoogleOAuthSyncAdapter implements DocsSyncAdapter {
         );
       }
 
-      const decrypted = decryptOAuthTokens(
+      let latestTokens = decryptOAuthTokens(
         record.encryptedTokensJson,
         this.env.SESSION_SECRET
       );
-      oauth2Client.setCredentials(decrypted);
+      oauth2Client.setCredentials(latestTokens);
 
       const dbRef = this.db;
       const secret = this.env.SESSION_SECRET;
       const email = this.accountEmail;
 
       oauth2Client.on('tokens', (newTokens) => {
-        const merged: OAuthCredentialsPayload = {
-          ...decrypted,
+        latestTokens = {
+          ...latestTokens,
           ...newTokens,
-          refresh_token: newTokens.refresh_token ?? decrypted.refresh_token,
+          refresh_token: newTokens.refresh_token ?? latestTokens.refresh_token,
         };
-        const encrypted = encryptOAuthTokens(merged, secret);
+        const encrypted = encryptOAuthTokens(latestTokens, secret);
         void dbRef
           .update(oauthTokens)
           .set({
             encryptedTokensJson: encrypted,
             updatedAt: new Date().toISOString(),
           })
-          .where(eq(oauthTokens.accountEmail, email));
+          .where(eq(oauthTokens.accountEmail, email))
+          .execute()
+          .catch((err) => {
+            console.error(
+              `Failed to persist refreshed OAuth tokens for ${email}:`,
+              err
+            );
+          });
       });
     }
 
     this.docsClient =
       this.docsClient ??
-      (google.docs({ version: 'v1', auth: oauth2Client }) as unknown as DocsApiClient);
+      (google.docs({
+        version: 'v1',
+        auth: oauth2Client as InstanceType<typeof google.auth.OAuth2>,
+      }) as unknown as DocsApiClient);
     this.driveClient =
       this.driveClient ??
       (google.drive({
         version: 'v3',
-        auth: oauth2Client,
+        auth: oauth2Client as InstanceType<typeof google.auth.OAuth2>,
       }) as unknown as DriveApiClient);
   }
 

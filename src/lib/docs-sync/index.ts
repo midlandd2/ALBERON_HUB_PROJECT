@@ -47,6 +47,7 @@ export {
   type DocsBatchUpdateResponseBody,
   type DocsApiClient,
   type DriveApiClient,
+  type OAuth2ClientLike,
   type OAuthCredentialsPayload,
   type GoogleOAuthSyncAdapterOptions,
 } from './google-oauth';

@@ -1,4 +1,7 @@
 import { execFile } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import {
   DEFAULT_HUB_TAB_TITLE,
@@ -79,6 +82,21 @@ export const defaultCliRunner: CliRunner = async (command, args, env) => {
     };
   }
 };
+
+async function withTempFile<T>(
+  filename: string,
+  content: string,
+  fn: (filePath: string) => Promise<T>
+): Promise<T> {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), 'alberon-gdocs-'));
+  const filePath = path.join(tempDir, filename);
+  try {
+    await writeFile(filePath, content, 'utf8');
+    return await fn(filePath);
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+}
 
 function tryParseJson<T>(raw: string): T | null {
   const trimmed = raw.trim();
@@ -405,15 +423,27 @@ export class LocalCliSyncAdapter implements DocsSyncAdapter {
       ? payload
       : `\n${payload}`;
 
-    const stdout = await this.runCli('gdocs', [
-      'mutate',
-      'append',
-      googleDocId,
-      normalizedPayload,
-      '--tab',
-      tabId,
-      '--json',
+    // Write batch ops to a temporary JSON file so multi-line blockText never
+    // crosses Windows cmd.exe command-line boundaries.
+    const opsJson = JSON.stringify([
+      {
+        op: 'append',
+        text: normalizedPayload,
+      },
     ]);
+
+    const stdout = await withTempFile('ops.json', opsJson, (opsFilePath) =>
+      this.runCli('gdocs', [
+        'mutate',
+        'batch',
+        googleDocId,
+        '-f',
+        opsFilePath,
+        '--tab',
+        tabId,
+        '--json',
+      ])
+    );
 
     const parsed = tryParseJson<{
       revisionId?: string | null;
@@ -431,13 +461,28 @@ export class LocalCliSyncAdapter implements DocsSyncAdapter {
     title: string,
     initialMarkdown: string
   ): Promise<{ googleDocId: string }> {
-    const args = ['mutate', 'create', '--title', title];
-    if (folderId.trim()) {
-      args.push('--folder', folderId.trim());
-    }
-    args.push('--json');
+    const cleanTitle = title.replace(/\r?\n/g, ' ').trim();
+    const trimmedFolder = folderId.trim();
 
-    const stdout = await this.runCli('gdocs', args);
+    let stdout: string;
+    if (initialMarkdown.trim().length > 0) {
+      stdout = await withTempFile('initial.md', initialMarkdown, (mdPath) => {
+        const args = ['mutate', 'import-md', mdPath, '--title', cleanTitle];
+        if (trimmedFolder) {
+          args.push('--folder', trimmedFolder);
+        }
+        args.push('--json');
+        return this.runCli('gdocs', args);
+      });
+    } else {
+      const args = ['mutate', 'create', '--title', cleanTitle];
+      if (trimmedFolder) {
+        args.push('--folder', trimmedFolder);
+      }
+      args.push('--json');
+      stdout = await this.runCli('gdocs', args);
+    }
+
     const parsed = tryParseJson<{
       documentId?: string;
       id?: string;
@@ -457,19 +502,6 @@ export class LocalCliSyncAdapter implements DocsSyncAdapter {
       throw new Error(
         `Failed to parse created Google Doc ID from CLI output: ${stdout}`
       );
-    }
-
-    if (initialMarkdown.trim().length > 0) {
-      const payload = initialMarkdown.endsWith('\n')
-        ? initialMarkdown
-        : `${initialMarkdown}\n`;
-      await this.runCli('gdocs', [
-        'mutate',
-        'append',
-        googleDocId,
-        payload,
-        '--json',
-      ]);
     }
 
     return { googleDocId };
