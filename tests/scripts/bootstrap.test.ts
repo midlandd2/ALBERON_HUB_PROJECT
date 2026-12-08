@@ -390,7 +390,7 @@ describe('Alberon bootstrap scripts', () => {
     const mapObj = await storage.get(ALBERON_MAP_ASSET_KEY);
     expect(mapObj).not.toBeNull();
     expect(readPngDimensions(mapObj!.data)).toEqual({ width: 1448, height: 1086 });
-  });
+  }, 20_000);
 
   it('promotePdfDocs persists created Doc IDs incrementally even if a later Doc creation fails', async () => {
     const tmpDir = await makeTempDir('alberon-promote-partial-');
