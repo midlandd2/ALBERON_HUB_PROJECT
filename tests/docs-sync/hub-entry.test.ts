@@ -136,6 +136,51 @@ describe('HUB-ENTRY Anti-Loop Parser & Formatter', () => {
     expect(stripped.cleanedText).toContain('Bloco Dois');
     expect(stripped.cleanedText).not.toContain('Bloco Um');
   });
+
+  it('sanitizes standalone --- inside bodyMarkdown and strips raw HUB-ENTRY blocks containing internal --- cleanly', () => {
+    const formatted = formatHubEntryBlock({
+      uuid: uuid1,
+      isoTimestamp: '2026-12-08T12:00:00Z',
+      canonStatus: 'CAMPANHA',
+      title: 'Entrada com Divisor',
+      bodyMarkdown: 'Seção 1\n\n---\n\nSeção 2',
+    });
+
+    const formattedLines = formatted.trimEnd().split('\n');
+    expect(formattedLines.filter((line) => line.trim() === '---')).toHaveLength(
+      1
+    );
+    expect(formatted).toContain('***');
+
+    const strippedFormatted = stripKnownHubEntries(
+      formatted,
+      new Set([uuid1])
+    );
+    expect(strippedFormatted.ignoredUuids).toEqual([uuid1]);
+    expect(strippedFormatted.cleanedText).toBe('');
+
+    const rawTabWithInternalHr = [
+      `### [HUB-ENTRY:${uuid1} | 2026-12-08T12:00:00Z | CAMPANHA] Entrada Legada`,
+      'Primeira parte.',
+      '---',
+      'Segunda parte.',
+      '',
+      '---',
+      '',
+      'Nota manual preservada.',
+    ].join('\r\n');
+
+    const parsed = parseHubEntries(rawTabWithInternalHr);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]?.bodyMarkdown).toContain('Segunda parte.');
+
+    const strippedRaw = stripKnownHubEntries(
+      rawTabWithInternalHr,
+      new Set([uuid1])
+    );
+    expect(strippedRaw.ignoredUuids).toEqual([uuid1]);
+    expect(strippedRaw.cleanedText).toBe('Nota manual preservada.');
+  });
 });
 
 describe('computeAba1Diff', () => {

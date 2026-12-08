@@ -34,6 +34,20 @@ function normalizeLineEndings(text: string): string {
   return text.replace(/\r\n?/g, '\n');
 }
 
+function isBlockTerminatorSeparator(lines: string[], sepIndex: number): boolean {
+  let sawLaterSeparatorBeforeBoundary = false;
+  for (let k = sepIndex + 1; k < lines.length; k += 1) {
+    if (HUB_ENTRY_HEADER_REGEX.test(lines[k])) {
+      // If another `---` appeared before the next HUB-ENTRY header, `sepIndex` was internal.
+      return !sawLaterSeparatorBeforeBoundary;
+    }
+    if (BLOCK_SEPARATOR_REGEX.test(lines[k])) {
+      sawLaterSeparatorBeforeBoundary = true;
+    }
+  }
+  return !sawLaterSeparatorBeforeBoundary;
+}
+
 function scanHubEntrySpans(normalizedText: string): {
   lines: string[];
   spans: HubEntrySpan[];
@@ -59,7 +73,10 @@ function scanHubEntrySpans(normalizedText: string): {
         endLine = j;
         break;
       }
-      if (BLOCK_SEPARATOR_REGEX.test(lines[j])) {
+      if (
+        BLOCK_SEPARATOR_REGEX.test(lines[j]) &&
+        isBlockTerminatorSeparator(lines, j)
+      ) {
         bodyEndLine = j;
         endLine = j + 1;
         break;
@@ -98,7 +115,9 @@ function scanHubEntrySpans(normalizedText: string): {
  */
 export function formatHubEntryBlock(input: HubEntryInput): string {
   const cleanTitle = input.title.replace(/\r\n?/g, ' ').replace(/\n/g, ' ').trim();
-  const cleanBody = normalizeLineEndings(input.bodyMarkdown).trim();
+  const cleanBody = normalizeLineEndings(input.bodyMarkdown)
+    .replace(/^[ \t]*---[ \t]*$/gm, '***')
+    .trim();
   const header = `### [HUB-ENTRY:${input.uuid.trim()} | ${input.isoTimestamp.trim()} | ${input.canonStatus}] ${cleanTitle}`;
 
   if (!cleanBody) {

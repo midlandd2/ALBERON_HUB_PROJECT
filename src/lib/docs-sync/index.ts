@@ -28,11 +28,15 @@ export {
 export { computeAba1Diff, type Aba1DiffResult } from './diff';
 
 export {
+  CliBinaryNotFoundError,
   LocalCliSyncAdapter,
   defaultCliRunner,
+  quoteCmdArg,
+  resolveCliPath,
   type CliCommandResult,
   type CliRunner,
   type LocalCliSyncAdapterOptions,
+  type ResolveCliPathOptions,
 } from './local-cli';
 
 export {

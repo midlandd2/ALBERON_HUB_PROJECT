@@ -19,7 +19,7 @@ import type {
 } from '@/lib/ai/extractor';
 import type { ExtractionResult } from '@/lib/ai/schemas';
 import { applyProposal } from '@/lib/domain/proposal-applier';
-import { pullDocsForWorld } from '@/lib/domain/sync-puller';
+import { hashSemanticText, pullDocsForWorld } from '@/lib/domain/sync-puller';
 
 const NOW = '2026-12-08T12:00:00.000Z';
 const KNOWN_HUB_UUID = '11111111-1111-4111-8111-111111111111';
@@ -481,6 +481,110 @@ describe('pullDocsForWorld (Fluxo B)', () => {
     expect(subsequentPull.changedDocs).toBe(0);
     expect(subsequentPull.createdProposals).toHaveLength(0);
     expect(aiExtractSpy).toHaveBeenCalledTimes(1);
+
+    db.$client.close();
+  });
+
+  it('skips readDocWithTabs when getDocMetadata matches, and updates metadata after Fluxo A no-op pull so next pull skips readDocWithTabs', async () => {
+    const baseAba1 = '# Geografia de Alberon\nStonehaven é a capital do norte.';
+    const db = await seedPullFixture(baseAba1);
+    const baseHash = hashSemanticText(baseAba1);
+
+    // Seed binding with exact semantic hash and initial metadata
+    await db
+      .update(docBindings)
+      .set({
+        lastSyncedHash: baseHash,
+        lastRevisionId: 'rev-10',
+        lastModifiedTime: '2026-12-08T10:00:00.000Z',
+      })
+      .where(eq(docBindings.id, 'bind-geografia'));
+
+    // Record known HUB-ENTRY as if Fluxo A just appended it
+    await db.insert(syncProposals).values({
+      id: 'prop-fluxo-a',
+      worldId: 'w-alberon',
+      origin: 'HUB_INPUT',
+      rawInput: 'Fluxo A',
+      proposedMutationsJson: '{}',
+      canonConflictsJson: '[]',
+      status: 'APPROVED',
+      createdAt: NOW,
+      resolvedAt: NOW,
+    });
+    await db.insert(syncProposalDocWrites).values({
+      id: 'write-fluxo-a',
+      proposalId: 'prop-fluxo-a',
+      targetDocId: 'gdoc-geografia',
+      targetTabTitle: 'Registros do Hub',
+      hubEntryUuid: KNOWN_HUB_UUID,
+      proposedDocAppendMd: `### [HUB-ENTRY:${KNOWN_HUB_UUID} | 2026-12-08T12:00:00Z | CAMPANHA] Nota\nConteúdo.\n\n---`,
+      applyStatus: 'APPLIED',
+      docRevisionAfter: 'rev-11',
+    });
+
+    const getDocMetadata = vi.fn(async () => ({
+      revisionId: 'rev-11',
+      modifiedTime: '2026-12-08T12:05:00.000Z',
+    }));
+    const readDocWithTabs = vi.fn(async () => ({
+      googleDocId: 'gdoc-geografia',
+      title: 'Geografia de Alberon',
+      revisionId: 'rev-11',
+      modifiedTime: '2026-12-08T12:05:00.000Z',
+      tabs: [
+        { tabId: 't.0', title: 'Aba 1', text: baseAba1 },
+        {
+          tabId: 't.hub',
+          title: 'Registros do Hub',
+          text: `### [HUB-ENTRY:${KNOWN_HUB_UUID} | 2026-12-08T12:00:00Z | CAMPANHA] Nota\nConteúdo.\n\n---`,
+        },
+      ],
+    }));
+
+    const docsAdapter: DocsSyncAdapter = {
+      mode: 'google-oauth',
+      getDocMetadata,
+      readDocWithTabs,
+      ensureHubTab: vi.fn(),
+      appendToTab: vi.fn(),
+      createDocInFolder: vi.fn(),
+    };
+    const aiClient: TextExtractorClient = {
+      extract: vi.fn(),
+    };
+
+    // First pull: metadata bumped (rev-10 -> rev-11), so it reads once, strips known HUB-ENTRY,
+    // sees unchanged semantic hash, and persists rev-11 + new modifiedTime to docBindings.
+    const firstPull = await pullDocsForWorld({
+      db,
+      worldId: 'w-alberon',
+      docsAdapter,
+      aiClient,
+    });
+    expect(firstPull.checkedDocs).toBe(1);
+    expect(firstPull.changedDocs).toBe(0);
+    expect(getDocMetadata).toHaveBeenCalledTimes(1);
+    expect(readDocWithTabs).toHaveBeenCalledTimes(1);
+
+    const [updatedBinding] = await db
+      .select()
+      .from(docBindings)
+      .where(eq(docBindings.id, 'bind-geografia'));
+    expect(updatedBinding.lastRevisionId).toBe('rev-11');
+    expect(updatedBinding.lastModifiedTime).toBe('2026-12-08T12:05:00.000Z');
+
+    // Second pull: metadata matches stored binding -> skips readDocWithTabs completely
+    const secondPull = await pullDocsForWorld({
+      db,
+      worldId: 'w-alberon',
+      docsAdapter,
+      aiClient,
+    });
+    expect(secondPull.checkedDocs).toBe(1);
+    expect(secondPull.changedDocs).toBe(0);
+    expect(getDocMetadata).toHaveBeenCalledTimes(2);
+    expect(readDocWithTabs).toHaveBeenCalledTimes(1);
 
     db.$client.close();
   });

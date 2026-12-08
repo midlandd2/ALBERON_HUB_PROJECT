@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { google, type docs_v1, type drive_v3 } from 'googleapis';
 import type { AppDatabase } from '@/db';
 import { oauthTokens } from '@/db/schema';
+import { assertValidSessionSecretForOAuth } from '@/lib/auth/session';
 import type { EnvConfig } from '@/lib/env';
 import {
   DEFAULT_HUB_TAB_TITLE,
@@ -193,6 +194,10 @@ export class GoogleOAuthSyncAdapter implements DocsSyncAdapter {
       throw new Error(
         'GoogleOAuthSyncAdapter requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET when clients are not injected.'
       );
+    }
+
+    if (this.env.AUTH_MODE === 'google-oauth') {
+      assertValidSessionSecretForOAuth(this.env.SESSION_SECRET);
     }
 
     const oauth2Client: OAuth2ClientLike =

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
-import { syncProposals } from '@/db/schema';
+import {
+  syncAuditLog,
+  syncProposalDocWrites,
+  syncProposals,
+} from '@/db/schema';
+import { safeJsonParse } from '@/lib/ai/extractor';
 import {
   getApiDeps,
   getWorldBySlug,
@@ -35,6 +40,43 @@ export async function POST(
       throw new HttpError(
         409,
         `Proposal "${id}" has already been resolved (${proposal.status})`
+      );
+    }
+
+    const [auditRows, appliedDocWrites] = await Promise.all([
+      deps.db
+        .select({ resultsJson: syncAuditLog.resultsJson })
+        .from(syncAuditLog)
+        .where(
+          and(
+            eq(syncAuditLog.worldId, world.id),
+            eq(syncAuditLog.proposalId, id)
+          )
+        ),
+      deps.db
+        .select({ id: syncProposalDocWrites.id })
+        .from(syncProposalDocWrites)
+        .where(
+          and(
+            eq(syncProposalDocWrites.proposalId, id),
+            eq(syncProposalDocWrites.applyStatus, 'APPLIED')
+          )
+        )
+        .limit(1),
+    ]);
+
+    const hasAppliedDbMutations = auditRows.some((row) => {
+      const parsed = safeJsonParse<{ dbMutationsApplied?: boolean }>(
+        row.resultsJson,
+        {}
+      );
+      return parsed.dbMutationsApplied === true;
+    });
+
+    if (hasAppliedDbMutations || appliedDocWrites.length > 0) {
+      throw new HttpError(
+        409,
+        'Cannot reject a proposal that already has applied DB or Google Doc mutations'
       );
     }
 

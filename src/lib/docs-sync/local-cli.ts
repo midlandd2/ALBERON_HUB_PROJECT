@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,11 +36,157 @@ export interface LocalCliSyncAdapterOptions {
   runner?: CliRunner;
 }
 
-function quoteCmdArg(arg: string): string {
+export class CliBinaryNotFoundError extends Error {
+  readonly command: 'gdocs' | 'gdrive';
+  readonly envVarName: string;
+
+  constructor(
+    command: 'gdocs' | 'gdrive',
+    envVarName: string,
+    checkedLocations: string[]
+  ) {
+    super(
+      `Unable to locate "${command}" CLI binary (checked ${envVarName}, PATH, ${checkedLocations.join(', ')}). ` +
+        `Set ${envVarName} to the executable path, or configure Google OAuth (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET with AUTH_MODE=google-oauth).`
+    );
+    this.name = 'CliBinaryNotFoundError';
+    this.command = command;
+    this.envVarName = envVarName;
+  }
+}
+
+export interface ResolveCliPathOptions {
+  env?: Record<string, string | undefined>;
+  platform?: NodeJS.Platform;
+  homedir?: string;
+  fileExists?: (filePath: string) => boolean;
+  findOnPath?: (
+    command: 'gdocs' | 'gdrive',
+    env: Record<string, string | undefined>,
+    platform: NodeJS.Platform
+  ) => Promise<string | null>;
+}
+
+async function defaultFindOnPath(
+  command: 'gdocs' | 'gdrive',
+  env: Record<string, string | undefined>,
+  platform: NodeJS.Platform,
+  fileExists: (filePath: string) => boolean
+): Promise<string | null> {
+  const locator = platform === 'win32' ? 'where.exe' : 'which';
+  try {
+    const { stdout } = await execFileAsync(locator, [command], {
+      env: env as NodeJS.ProcessEnv,
+      maxBuffer: 1024 * 1024,
+    });
+    const candidates = stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (candidates.length === 0) {
+      return null;
+    }
+    if (platform === 'win32') {
+      const preferred = candidates.find(
+        (candidate) =>
+          /\.(exe|cmd|bat)$/i.test(candidate) && fileExists(candidate)
+      );
+      if (preferred) {
+        return preferred;
+      }
+    }
+    return candidates.find((candidate) => fileExists(candidate)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves `gdocs` or `gdrive` CLI path in deterministic order:
+ * 1) `GDOCS_CLI_PATH` / `GDRIVE_CLI_PATH`
+ * 2) System `PATH` (`where.exe` on Windows / `which` on POSIX)
+ * 3) `~/.gemini/antigravity/bin/<cmd>.cmd`
+ * 4) `~/.gemini/config/plugins/<cmd>/skills/<cmd>/scripts/<cmd>.cmd`
+ */
+export async function resolveCliPath(
+  command: 'gdocs' | 'gdrive',
+  options: ResolveCliPathOptions = {}
+): Promise<string> {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  const home = options.homedir ?? os.homedir();
+  const fileExists = options.fileExists ?? existsSync;
+  const envVarName =
+    command === 'gdocs' ? 'GDOCS_CLI_PATH' : 'GDRIVE_CLI_PATH';
+
+  const envOverride = env[envVarName]?.trim();
+  if (envOverride) {
+    if (fileExists(envOverride)) {
+      return envOverride;
+    }
+    throw new Error(
+      `Configured ${envVarName}="${envOverride}" does not exist for "${command}". ` +
+        `Provide a valid binary path or configure Google OAuth (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).`
+    );
+  }
+
+  const onPath = options.findOnPath
+    ? await options.findOnPath(command, env, platform)
+    : await defaultFindOnPath(command, env, platform, fileExists);
+  if (onPath) {
+    return onPath;
+  }
+
+  const binDir = path.join(home, '.gemini', 'antigravity', 'bin');
+  const pluginScriptsDir = path.join(
+    home,
+    '.gemini',
+    'config',
+    'plugins',
+    command,
+    'skills',
+    command,
+    'scripts'
+  );
+
+  const candidates =
+    platform === 'win32'
+      ? [
+          path.join(binDir, `${command}.cmd`),
+          path.join(pluginScriptsDir, `${command}.cmd`),
+        ]
+      : [
+          path.join(binDir, `${command}.cmd`),
+          path.join(binDir, command),
+          path.join(pluginScriptsDir, `${command}.cmd`),
+          path.join(pluginScriptsDir, command),
+        ];
+
+  for (const candidate of candidates) {
+    if (fileExists(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new CliBinaryNotFoundError(command, envVarName, candidates);
+}
+
+/**
+ * Quotes a single CLI argument safely for Windows `cmd.exe /d /s /c` invocation.
+ * Rejects control characters, avoids C-style `\"` toggle injection, and caret-escapes
+ * `%` and cmd metacharacters so environment variables and shell operators cannot expand.
+ */
+export function quoteCmdArg(arg: string): string {
+  if (/[\x00-\x1f\x7f]/.test(arg)) {
+    throw new Error(
+      'CLI argument contains disallowed control characters (newlines/NUL/control bytes).'
+    );
+  }
   if (/^[A-Za-z0-9_./:=+-]+$/.test(arg)) {
     return arg;
   }
-  return `"${arg.replace(/"/g, '\\"')}"`;
+  const inner = arg.replace(/(\\*)"/g, '$1$1""').replace(/(\\+)$/, '$1$1');
+  return `"${inner}"`.replace(/([()%!^"<>&|;, ])/g, '^$1');
 }
 
 export const defaultCliRunner: CliRunner = async (command, args, env) => {
@@ -48,9 +195,27 @@ export const defaultCliRunner: CliRunner = async (command, args, env) => {
     ...env,
   };
 
+  const resolvedCommand = await resolveCliPath(command, {
+    env: mergedEnv,
+  });
+
+  for (const arg of args) {
+    if (/[\x00-\x1f\x7f]/.test(arg)) {
+      throw new Error(
+        'CLI argument contains disallowed control characters (newlines/NUL/control bytes).'
+      );
+    }
+  }
+
   try {
-    if (process.platform === 'win32') {
-      const cmdLine = [command, ...args.map(quoteCmdArg)].join(' ');
+    if (
+      process.platform === 'win32' &&
+      /\.(cmd|bat)$/i.test(resolvedCommand)
+    ) {
+      const cmdLine = `"${[
+        quoteCmdArg(resolvedCommand),
+        ...args.map(quoteCmdArg),
+      ].join(' ')}"`;
       const { stdout, stderr } = await execFileAsync(
         'cmd.exe',
         ['/d', '/s', '/c', cmdLine],
@@ -63,7 +228,7 @@ export const defaultCliRunner: CliRunner = async (command, args, env) => {
       return { stdout, stderr, exitCode: 0 };
     }
 
-    const { stdout, stderr } = await execFileAsync(command, args, {
+    const { stdout, stderr } = await execFileAsync(resolvedCommand, args, {
       env: mergedEnv,
       maxBuffer: 20 * 1024 * 1024,
     });
@@ -188,7 +353,11 @@ interface RawReadDocJson {
   tabs?: DocsTabLike[];
 }
 
-function extractTextFromReadJson(data: RawReadDocJson | null, rawStdout: string): string {
+function extractTextFromReadJson(
+  data: RawReadDocJson | null,
+  rawStdout: string,
+  requestedTabId?: string
+): string {
   if (!data) {
     return rawStdout;
   }
@@ -197,6 +366,18 @@ function extractTextFromReadJson(data: RawReadDocJson | null, rawStdout: string)
   }
   if (data.body) {
     return extractTextFromDocsBody(data.body);
+  }
+  if (Array.isArray(data.tabs) && data.tabs.length > 0) {
+    const flattened = flattenDocsTabs(data.tabs);
+    if (flattened.length > 0) {
+      if (requestedTabId) {
+        const matched = flattened.find((tab) => tab.tabId === requestedTabId);
+        if (matched) {
+          return matched.text;
+        }
+      }
+      return flattened[0].text;
+    }
   }
   return '';
 }
@@ -308,7 +489,7 @@ export class LocalCliSyncAdapter implements DocsSyncAdapter {
           {
             tabId: firstTab.tabId,
             title: firstTab.title,
-            text: extractTextFromReadJson(readJson, readStdout),
+            text: extractTextFromReadJson(readJson, readStdout, firstTab.tabId),
           },
         ];
       } else {
@@ -327,7 +508,7 @@ export class LocalCliSyncAdapter implements DocsSyncAdapter {
             return {
               tabId: tab.tabId,
               title: tab.title,
-              text: extractTextFromReadJson(tabJson, tabStdout),
+              text: extractTextFromReadJson(tabJson, tabStdout, tab.tabId),
             };
           })
         );

@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getApiDeps, handleApiError } from '@/lib/api/context';
-import { OAUTH_STATE_COOKIE_NAME } from '@/lib/auth/session';
+import {
+  assertValidSessionSecretForOAuth,
+  OAUTH_STATE_COOKIE_NAME,
+} from '@/lib/auth/session';
 
 const GOOGLE_OAUTH_SCOPES = [
   'https://www.googleapis.com/auth/documents',
@@ -12,6 +15,7 @@ const GOOGLE_OAUTH_SCOPES = [
 export async function GET() {
   try {
     const deps = await getApiDeps();
+    assertValidSessionSecretForOAuth(deps.env.SESSION_SECRET);
     const oauthClient = deps.createOAuthClient(deps.env);
     const state = crypto.randomBytes(24).toString('hex');
 

@@ -196,6 +196,28 @@ export async function pullDocsForWorld(
   for (const binding of targetBindings) {
     checkedDocs += 1;
 
+    if (binding.lastSyncedHash) {
+      const meta = await docsAdapter.getDocMetadata(binding.googleDocId);
+      const hasComparableModTime = Boolean(
+        meta.modifiedTime && binding.lastModifiedTime
+      );
+      const hasComparableRev = Boolean(
+        meta.revisionId && binding.lastRevisionId
+      );
+      const modTimeMatches =
+        !hasComparableModTime ||
+        meta.modifiedTime === binding.lastModifiedTime;
+      const revMatches =
+        !hasComparableRev || meta.revisionId === binding.lastRevisionId;
+      if (
+        (hasComparableModTime || hasComparableRev) &&
+        modTimeMatches &&
+        revMatches
+      ) {
+        continue;
+      }
+    }
+
     const snapshot = await docsAdapter.readDocWithTabs(binding.googleDocId);
     const aba1Tab = snapshot.tabs[0];
     const aba1Text = aba1Tab?.text ?? '';
@@ -215,16 +237,39 @@ export async function pullDocsForWorld(
     const aba1Diff = computeAba1Diff(previousAba1, aba1Text);
 
     const hasManualHubAdditions = strippedHub.cleanedText.length > 0;
-    if (!aba1Diff.hasChanges && !hasManualHubAdditions) {
-      continue;
-    }
-
     const newHash = hashSemanticText(
       hasManualHubAdditions
         ? `${aba1Text}\n${strippedHub.cleanedText}`
         : aba1Text
     );
+
+    const syncMetadataIfUnchangedHash = async () => {
+      const nextRevisionId = snapshot.revisionId ?? binding.lastRevisionId;
+      const nextModifiedTime =
+        snapshot.modifiedTime ?? binding.lastModifiedTime;
+      if (
+        binding.lastSyncedHash &&
+        binding.lastSyncedHash === newHash &&
+        (nextRevisionId !== binding.lastRevisionId ||
+          nextModifiedTime !== binding.lastModifiedTime)
+      ) {
+        await db
+          .update(docBindings)
+          .set({
+            lastRevisionId: nextRevisionId,
+            lastModifiedTime: nextModifiedTime,
+          })
+          .where(eq(docBindings.id, binding.id));
+      }
+    };
+
+    if (!aba1Diff.hasChanges && !hasManualHubAdditions) {
+      await syncMetadataIfUnchangedHash();
+      continue;
+    }
+
     if (binding.lastSyncedHash === newHash) {
+      await syncMetadataIfUnchangedHash();
       continue;
     }
     const dedupeKey = `${binding.id}::${newHash}`;

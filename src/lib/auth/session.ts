@@ -3,15 +3,34 @@ import { getAllowedEmails, getEnv, type EnvConfig } from '@/lib/env';
 
 export const SESSION_COOKIE_NAME = 'alberon_session';
 export const OAUTH_STATE_COOKIE_NAME = 'alberon_oauth_state';
+export const DEV_DEFAULT_SESSION_SECRET =
+  'alberon-hub-local-dev-session-secret-change-me';
+export const MIN_OAUTH_SESSION_SECRET_LENGTH = 32;
 const DEFAULT_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 export class AuthError extends Error {
-  readonly status: 401 | 403;
+  readonly status: 401 | 403 | 500;
 
-  constructor(status: 401 | 403, message: string) {
+  constructor(status: 401 | 403 | 500, message: string) {
     super(message);
     this.name = 'AuthError';
     this.status = status;
+  }
+}
+
+/**
+ * Ensures SESSION_SECRET is strong and non-default whenever Google OAuth is used.
+ */
+export function assertValidSessionSecretForOAuth(secret: string): void {
+  if (
+    !secret ||
+    secret === DEV_DEFAULT_SESSION_SECRET ||
+    secret.length < MIN_OAUTH_SESSION_SECRET_LENGTH
+  ) {
+    throw new AuthError(
+      500,
+      `SESSION_SECRET must be at least ${MIN_OAUTH_SESSION_SECRET_LENGTH} characters and must not use the local development default when google-oauth is enabled.`
+    );
   }
 }
 
@@ -149,6 +168,10 @@ export async function requireWorldSession(
   req: Request,
   env: EnvConfig = getEnv()
 ): Promise<{ email: string }> {
+  if (env.AUTH_MODE === 'google-oauth') {
+    assertValidSessionSecretForOAuth(env.SESSION_SECRET);
+  }
+
   const allowedEmails = getAllowedEmails(env);
   const session = readSignedSessionCookie(
     req.headers.get('cookie'),

@@ -505,7 +505,7 @@ describe('Task 6: Auth, Image Generator & REST API Routes', () => {
     const oauthEnv = getEnv({
       AUTH_MODE: 'google-oauth',
       ALLOWED_EMAILS: 'midlandd2@gmail.com',
-      SESSION_SECRET: 'super-secret-for-tests-123456',
+      SESSION_SECRET: 'super-secret-for-tests-0123456789',
       GOOGLE_CLIENT_ID: 'cid',
       GOOGLE_CLIENT_SECRET: 'csec',
     } as unknown as NodeJS.ProcessEnv);
@@ -585,7 +585,7 @@ describe('Task 6: Auth, Image Generator & REST API Routes', () => {
     const oauthEnv = getEnv({
       AUTH_MODE: 'google-oauth',
       ALLOWED_EMAILS: 'midlandd2@gmail.com',
-      SESSION_SECRET: 'oauth-secret-0123456789',
+      SESSION_SECRET: 'oauth-secret-for-tests-0123456789',
       GOOGLE_CLIENT_ID: 'client-id',
       GOOGLE_CLIENT_SECRET: 'client-secret',
       GOOGLE_REDIRECT_URI: 'http://localhost:3000/api/auth/google/callback',
@@ -670,6 +670,95 @@ describe('Task 6: Auth, Image Generator & REST API Routes', () => {
       docsConnected: true,
       mode: 'google-oauth',
     });
+
+    // Fail-fast 500 when SESSION_SECRET is dev default or < 32 chars under google-oauth
+    const devDefaultOAuthEnv = getEnv({
+      AUTH_MODE: 'google-oauth',
+      ALLOWED_EMAILS: 'midlandd2@gmail.com',
+      GOOGLE_CLIENT_ID: 'client-id',
+      GOOGLE_CLIENT_SECRET: 'client-secret',
+    } as unknown as NodeJS.ProcessEnv);
+    await expect(
+      requireWorldSession(
+        new Request('http://localhost/api/worlds'),
+        devDefaultOAuthEnv
+      )
+    ).rejects.toMatchObject({ status: 500 });
+
+    const shortSecretOAuthEnv = getEnv({
+      AUTH_MODE: 'google-oauth',
+      ALLOWED_EMAILS: 'midlandd2@gmail.com',
+      SESSION_SECRET: 'too-short-secret',
+      GOOGLE_CLIENT_ID: 'client-id',
+      GOOGLE_CLIENT_SECRET: 'client-secret',
+    } as unknown as NodeJS.ProcessEnv);
+    setApiDepsOverride({
+      db: harness.db,
+      storage: harness.storage,
+      env: shortSecretOAuthEnv,
+      createOAuthClient: () => mockOAuthClient,
+    });
+    expect((await googleLogin()).status).toBe(500);
+    expect(
+      (
+        await googleCallback(
+          new NextRequest(
+            `http://localhost/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}`,
+            { headers: { cookie: stateCookiePair } }
+          )
+        )
+      ).status
+    ).toBe(500);
+
+    // Proxy-safe callback redirect origin: uses GOOGLE_REDIRECT_URI or x-forwarded-* instead of 0.0.0.0
+    const proxyEnv = getEnv({
+      AUTH_MODE: 'google-oauth',
+      ALLOWED_EMAILS: 'midlandd2@gmail.com',
+      SESSION_SECRET: 'oauth-secret-for-tests-0123456789',
+      GOOGLE_CLIENT_ID: 'client-id',
+      GOOGLE_CLIENT_SECRET: 'client-secret',
+      GOOGLE_REDIRECT_URI: 'https://hub.alberon.example/api/auth/google/callback',
+    } as unknown as NodeJS.ProcessEnv);
+    setApiDepsOverride({
+      db: harness.db,
+      storage: harness.storage,
+      env: proxyEnv,
+      createOAuthClient: () => mockOAuthClient,
+    });
+    const proxyCbRes = await googleCallback(
+      new NextRequest(
+        `http://0.0.0.0:3000/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}`,
+        { headers: { cookie: stateCookiePair } }
+      )
+    );
+    expect(proxyCbRes.status).toBe(302);
+    expect(proxyCbRes.headers.get('location')).toBe(
+      'https://hub.alberon.example/'
+    );
+
+    // Falls back to x-forwarded-proto + x-forwarded-host when GOOGLE_REDIRECT_URI is localhost default
+    setApiDepsOverride({
+      db: harness.db,
+      storage: harness.storage,
+      env: oauthEnv,
+      createOAuthClient: () => mockOAuthClient,
+    });
+    const forwardedCbRes = await googleCallback(
+      new NextRequest(
+        `http://0.0.0.0:3000/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}`,
+        {
+          headers: {
+            cookie: stateCookiePair,
+            'x-forwarded-proto': 'https',
+            'x-forwarded-host': 'proxy.alberon.example',
+          },
+        }
+      )
+    );
+    expect(forwardedCbRes.status).toBe(302);
+    expect(forwardedCbRes.headers.get('location')).toBe(
+      'https://proxy.alberon.example/'
+    );
   });
 
   it('POST /api/worlds creates a world and rejects duplicate slug with 409', async () => {
@@ -875,6 +964,58 @@ describe('Task 6: Auth, Image Generator & REST API Routes', () => {
       imageGeneratorClient: mockImageClient,
     });
 
+    // Add non-containment rival_of settlement and a `contains` child settlement to verify filtering
+    await harness.db.insert(entities).values([
+      {
+        id: 'ent-rival-city',
+        worldId: 'w-alberon',
+        type: 'settlement',
+        slug: 'cidade-rival',
+        name: 'Cidade Rival Excluída',
+        aliasesJson: '[]',
+        summary: 'RIVAL_NAO_DEVE_APARECER_COMO_SUBREGIAO',
+        hubNotesMd: '',
+        canonStatus: 'CONFIRMADO',
+        isSecret: 0,
+        updatedAt: NOW,
+      },
+      {
+        id: 'ent-contained-village',
+        worldId: 'w-alberon',
+        type: 'settlement',
+        slug: 'vila-contida',
+        name: 'Vila Contida',
+        aliasesJson: '[]',
+        summary: 'Vila costeira dentro de Blackwood.',
+        hubNotesMd: '',
+        canonStatus: 'CONFIRMADO',
+        isSecret: 0,
+        updatedAt: NOW,
+      },
+    ]);
+    await harness.db.insert(entityRelations).values([
+      {
+        id: 'rel-rival-bw',
+        worldId: 'w-alberon',
+        fromEntityId: 'ent-rival-city',
+        toEntityId: 'ent-blackwood',
+        relationType: 'rival_of',
+        metadataJson: '{}',
+        canonStatus: 'CONFIRMADO',
+        isSecret: 0,
+      },
+      {
+        id: 'rel-bw-contains-vila',
+        worldId: 'w-alberon',
+        fromEntityId: 'ent-blackwood',
+        toEntityId: 'ent-contained-village',
+        relationType: 'contains',
+        metadataJson: '{}',
+        canonStatus: 'CONFIRMADO',
+        isSecret: 0,
+      },
+    ]);
+
     const genRes = await generateMap(
       new NextRequest('http://localhost/api/worlds/alberon/maps/generate', {
         method: 'POST',
@@ -897,10 +1038,13 @@ describe('Task 6: Auth, Image Generator & REST API Routes', () => {
     expect(stored).not.toBeNull();
     expect(stored!.data.equals(TINY_PNG)).toBe(true);
 
-    // Verify prompt includes CONFIRMADO & CAMPANHA facts and OMITS INCERTO lore
+    // Verify prompt includes CONFIRMADO & CAMPANHA containment children and OMITS INCERTO & non-containment relations
     expect(capturedPrompt).toContain('Blackwood');
     expect(capturedPrompt).toContain('Pinheiros negros e falésias calcárias');
     expect(capturedPrompt).toContain('Stonehaven');
+    expect(capturedPrompt).toContain('Vila Contida');
+    expect(capturedPrompt).not.toContain('Cidade Rival Excluída');
+    expect(capturedPrompt).not.toContain('RIVAL_NAO_DEVE_APARECER_COMO_SUBREGIAO');
     expect(capturedPrompt).not.toContain('RUMOR_INCERTO_DRAGAO_VULCANICO_SUBTERRANEO');
     expect(capturedPrompt).not.toContain('DETALHE_INCERTO_NAO_CONSTRUIR_TORRE_DE_CRISTAL');
     expect(capturedPrompt).not.toContain('Ruína dos Ecos');
@@ -1256,6 +1400,20 @@ describe('Task 6: Auth, Image Generator & REST API Routes', () => {
     const partialBody = await partialRes.json();
     expect(partialBody.proposalStatus).toBe('PARTIAL_FAILED');
     expect(appendCalls).toEqual(['doc-atlas-1', 'doc-rumor-2']);
+
+    // Rejecting a PARTIAL_FAILED proposal that already has applied DB/Doc mutations must return 409 Conflict
+    const rejectPartialRes = await rejectProposalRoute(
+      new NextRequest(
+        `http://localhost/api/worlds/alberon/proposals/${proposal.id}/reject`,
+        { method: 'POST' }
+      ),
+      { params: Promise.resolve({ slug: 'alberon', id: proposal.id }) }
+    );
+    expect(rejectPartialRes.status).toBe(409);
+    const rejectPartialBody = await rejectPartialRes.json();
+    expect(rejectPartialBody.error).toContain(
+      'Cannot reject a proposal that already has applied DB or Google Doc mutations'
+    );
 
     // Retry succeeds -> 200 and never duplicates doc #1
     failSecondDoc = false;

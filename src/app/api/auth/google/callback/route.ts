@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { oauthTokens } from '@/db/schema';
 import { getApiDeps, handleApiError } from '@/lib/api/context';
 import {
+  assertValidSessionSecretForOAuth,
   AuthError,
   createSignedSessionCookie,
   OAUTH_STATE_COOKIE_NAME,
@@ -11,11 +12,45 @@ import {
   SESSION_COOKIE_NAME,
 } from '@/lib/auth/session';
 import { decryptOAuthTokens, encryptOAuthTokens } from '@/lib/docs-sync';
-import { getAllowedEmails } from '@/lib/env';
+import { getAllowedEmails, type EnvConfig } from '@/lib/env';
+
+function resolveOAuthRedirectOrigin(req: NextRequest, env: EnvConfig): string {
+  const forwardedHost = req.headers
+    .get('x-forwarded-host')
+    ?.split(',')[0]
+    ?.trim();
+  const forwardedProto = req.headers
+    .get('x-forwarded-proto')
+    ?.split(',')[0]
+    ?.trim();
+
+  if (env.GOOGLE_REDIRECT_URI) {
+    try {
+      const configuredOrigin = new URL(env.GOOGLE_REDIRECT_URI).origin;
+      const isLocalhostDefault = configuredOrigin === 'http://localhost:3000';
+      if (!isLocalhostDefault || !forwardedHost) {
+        return configuredOrigin;
+      }
+    } catch {
+      // Fall through to forwarded headers or req.url
+    }
+  }
+
+  if (forwardedHost) {
+    const proto =
+      forwardedProto === 'http' || forwardedProto === 'https'
+        ? forwardedProto
+        : 'https';
+    return `${proto}://${forwardedHost}`;
+  }
+
+  return new URL(req.url).origin;
+}
 
 export async function GET(req: NextRequest) {
   try {
     const deps = await getApiDeps();
+    assertValidSessionSecretForOAuth(deps.env.SESSION_SECRET);
     const params = req.nextUrl.searchParams;
     const oauthError = params.get('error');
     const code = params.get('code');
@@ -106,7 +141,8 @@ export async function GET(req: NextRequest) {
     }
 
     const sessionToken = createSignedSessionCookie(email, deps.env.SESSION_SECRET);
-    const response = NextResponse.redirect(new URL('/', req.url), {
+    const redirectOrigin = resolveOAuthRedirectOrigin(req, deps.env);
+    const response = NextResponse.redirect(new URL('/', redirectOrigin), {
       status: 302,
     });
     response.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
