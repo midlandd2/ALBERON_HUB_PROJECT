@@ -649,8 +649,6 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
     type: 'religion',
     summary:
       'Instituição religiosa centrada no Arquiteto e nos Nove Divinos; liderada em 84 E.E. pelo Supremo Sacerdote Vallorck Oatárm e pelo Arauto Gratanius Revicel, oficializou a Marcha da Luz.',
-    hubNotesMd:
-      'Segredo de campanha: em segredo, a Igreja deseja apagar outras crenças e monopolizar toda a fé de Alberon.',
     canonStatus: 'CONFIRMADO',
     isSecret: false,
     aliases: ['Igreja dos Nove', 'Nove Divinos'],
@@ -661,8 +659,6 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
     type: 'faction',
     summary:
       'Organização rebelde que rejeita tanto a Hoste quanto o Império (com prioridade atual contra o Império), acolhe perseguidos e atua a partir de Sino da Lua.',
-    hubNotesMd:
-      'Segredo conhecido apenas por Varis Liadon e Litch: aliança secreta com três remanescentes do Culto de Plaxus.',
     canonStatus: 'CONFIRMADO',
     isSecret: false,
   },
@@ -780,6 +776,25 @@ export const ALBERON_FACTIONS_AND_HOUSE_ENTITIES: SeedEntitySpec[] = [
     type: 'character',
     summary:
       'Tiefling mago de necromancia e magia de sangue na Folha de Prata; antigo protegido de Valerius Twinford e um dos dois únicos rebeldes cientes da aliança com o Culto de Plaxus.',
+    canonStatus: 'CONFIRMADO',
+    isSecret: true,
+  },
+  // Dedicated secret lore topics (isSecret: true)
+  {
+    slug: 'ambicao-secreta-igreja-dos-nove',
+    name: 'Ambição Secreta da Igreja dos Nove Divinos',
+    type: 'lore_topic',
+    summary:
+      'Em segredo, a Igreja dos Nove Divinos busca apagar outras crenças e unificar Alberon sob uma única religião; para a instituição, a fé é uma arma e meio de controle continental.',
+    canonStatus: 'CONFIRMADO',
+    isSecret: true,
+  },
+  {
+    slug: 'alianca-secreta-folha-culto-plaxus',
+    name: 'Aliança Secreta: Folha de Prata e Culto de Plaxus',
+    type: 'lore_topic',
+    summary:
+      'Aliança clandestina entre a liderança da Folha de Prata e remanescentes do Culto de Plaxus: três cultistas atuam sob supervisão de Varis Liadon em um projeto de supersoldados, conhecida apenas por Varis e Litch.',
     canonStatus: 'CONFIRMADO',
     isSecret: true,
   },
@@ -1315,6 +1330,38 @@ export const ALBERON_ENTITY_RELATIONS: SeedRelationSpec[] = [
     toSlug: 'culto-de-plaxus',
     relationType: 'secret_alliance',
     metadata: { knownOnlyBy: ['Varis Liadon', 'Litch'], activeCultists: 3 },
+    canonStatus: 'CONFIRMADO',
+    isSecret: true,
+  },
+  {
+    fromSlug: 'igreja-dos-nove-divinos',
+    toSlug: 'ambicao-secreta-igreja-dos-nove',
+    relationType: 'secret_agenda',
+    metadata: { source: 'Esclarecimento do autor, 25/09/2026' },
+    canonStatus: 'CONFIRMADO',
+    isSecret: true,
+  },
+  {
+    fromSlug: 'folha-de-prata',
+    toSlug: 'alianca-secreta-folha-culto-plaxus',
+    relationType: 'secret_alliance',
+    metadata: { knownOnlyBy: ['Varis Liadon', 'Litch'], activeCultists: 3 },
+    canonStatus: 'CONFIRMADO',
+    isSecret: true,
+  },
+  {
+    fromSlug: 'alianca-secreta-folha-culto-plaxus',
+    toSlug: 'culto-de-plaxus',
+    relationType: 'involves_faction',
+    metadata: { activeCultists: 3 },
+    canonStatus: 'CONFIRMADO',
+    isSecret: true,
+  },
+  {
+    fromSlug: 'litch',
+    toSlug: 'alianca-secreta-folha-culto-plaxus',
+    relationType: 'knows_secret',
+    metadata: {},
     canonStatus: 'CONFIRMADO',
     isSecret: true,
   },

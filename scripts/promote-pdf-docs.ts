@@ -128,13 +128,31 @@ export async function promotePdfDocs(
 
   const created: PromotedDocEntry[] = [];
   const skipped: PromotedDocEntry[] = [];
-  const mergedDocs: PromotedDocEntry[] = [];
+  const mergedByTitle = new Map<string, PromotedDocEntry>(
+    existingDocs.map((entry) => [entry.title.trim().toLowerCase(), entry])
+  );
+
+  const buildManifest = (): PromotedDocsManifest => ({
+    worldSlug: 'alberon',
+    driveFolderId: ALBERON_DRIVE_FOLDER_ID,
+    ownerEmail: ALBERON_OWNER_EMAIL,
+    updatedAt: new Date().toISOString(),
+    docs: Array.from(mergedByTitle.values()),
+  });
+
+  const persistManifest = async (): Promise<PromotedDocsManifest> => {
+    const manifest = buildManifest();
+    await mkdir(path.dirname(outputPath), { recursive: true });
+    await writeFile(outputPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    return manifest;
+  };
 
   for (const plan of plans) {
-    const existing = existingByTitle.get(plan.title.trim().toLowerCase());
+    const titleKey = plan.title.trim().toLowerCase();
+    const existing = existingByTitle.get(titleKey);
     if (existing && existing.googleDocId.trim()) {
       skipped.push(existing);
-      mergedDocs.push(existing);
+      mergedByTitle.set(titleKey, existing);
       continue;
     }
 
@@ -154,19 +172,12 @@ export async function promotePdfDocs(
       createdAt: new Date().toISOString(),
     };
     created.push(entry);
-    mergedDocs.push(entry);
+    mergedByTitle.set(titleKey, entry);
+    // Persist incrementally so a transient error on a later Doc never loses earlier IDs.
+    await persistManifest();
   }
 
-  const manifest: PromotedDocsManifest = {
-    worldSlug: 'alberon',
-    driveFolderId: ALBERON_DRIVE_FOLDER_ID,
-    ownerEmail: ALBERON_OWNER_EMAIL,
-    updatedAt: new Date().toISOString(),
-    docs: mergedDocs,
-  };
-
-  await mkdir(path.dirname(outputPath), { recursive: true });
-  await writeFile(outputPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  const manifest = await persistManifest();
 
   return {
     dryRun: false,

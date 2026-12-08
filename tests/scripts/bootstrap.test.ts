@@ -195,6 +195,44 @@ describe('Alberon bootstrap scripts', () => {
     const relationRows = await db.select().from(entityRelations);
     expect(relationRows.length).toBeGreaterThan(0);
 
+    const eraStateRowsBefore = await db.select().from(entityEraStates);
+    expect(eraStateRowsBefore.length).toBeGreaterThan(0);
+
+    // Secret lore must live on dedicated isSecret=1 entities & relations, never inside public hubNotesMd
+    const igreja = entityRows.find((e) => e.slug === 'igreja-dos-nove-divinos');
+    const folha = entityRows.find((e) => e.slug === 'folha-de-prata');
+    expect(igreja?.isSecret).toBe(0);
+    expect(igreja?.hubNotesMd).toBe('');
+    expect(folha?.isSecret).toBe(0);
+    expect(folha?.hubNotesMd).toBe('');
+
+    const secretChurchTopic = entityRows.find(
+      (e) => e.slug === 'ambicao-secreta-igreja-dos-nove'
+    );
+    const secretLeafTopic = entityRows.find(
+      (e) => e.slug === 'alianca-secreta-folha-culto-plaxus'
+    );
+    expect(secretChurchTopic?.isSecret).toBe(1);
+    expect(secretChurchTopic?.type).toBe('lore_topic');
+    expect(secretLeafTopic?.isSecret).toBe(1);
+    expect(secretLeafTopic?.type).toBe('lore_topic');
+    expect(
+      relationRows.some(
+        (r) =>
+          r.fromEntityId === igreja?.id &&
+          r.toEntityId === secretChurchTopic?.id &&
+          r.isSecret === 1
+      )
+    ).toBe(true);
+    expect(
+      relationRows.some(
+        (r) =>
+          r.fromEntityId === folha?.id &&
+          r.toEntityId === secretLeafTopic?.id &&
+          r.isSecret === 1
+      )
+    ).toBe(true);
+
     // Run a second time — must be 100% idempotent
     await seedAlberonWorld(db, storage, { skipLiveDocs: true });
 
@@ -211,7 +249,7 @@ describe('Alberon bootstrap scripts', () => {
     expect(await db.select().from(entities)).toHaveLength(entityRows.length);
     expect(await db.select().from(mapMarkers)).toHaveLength(markerRows.length);
     expect(await db.select().from(entityEraStates)).toHaveLength(
-      (await db.select().from(entityEraStates)).length
+      eraStateRowsBefore.length
     );
     expect(await db.select().from(timelineEvents)).toHaveLength(
       timelineRows.length
@@ -321,5 +359,43 @@ describe('Alberon bootstrap scripts', () => {
     const mapObj = await storage.get(ALBERON_MAP_ASSET_KEY);
     expect(mapObj).not.toBeNull();
     expect(readPngDimensions(mapObj!.data)).toEqual({ width: 1448, height: 1086 });
+  });
+
+  it('promotePdfDocs persists created Doc IDs incrementally even if a later Doc creation fails', async () => {
+    const tmpDir = await makeTempDir('alberon-promote-partial-');
+    const outputPath = path.join(tmpDir, 'promoted-docs.json');
+    const mockAdapter = createMockDocsAdapter();
+    let callCount = 0;
+    mockAdapter.createDocInFolder = vi.fn(async (_folderId, title) => {
+      callCount += 1;
+      if (callCount === 3) {
+        throw new Error('Simulated Drive timeout on Doc 3');
+      }
+      return { googleDocId: `partial-doc-${callCount}-${title.slice(0, 6)}` };
+    });
+
+    await expect(
+      promotePdfDocs({
+        dryRun: false,
+        docsAdapter: mockAdapter,
+        outputPath,
+      })
+    ).rejects.toThrow('Simulated Drive timeout on Doc 3');
+
+    const partialManifest = JSON.parse(await readFile(outputPath, 'utf8')) as {
+      docs: Array<{ title: string; googleDocId: string }>;
+    };
+    expect(partialManifest.docs).toHaveLength(2);
+
+    // Retry with working adapter — must skip Docs 1-2 and only create Docs 3-4
+    const retryAdapter = createMockDocsAdapter();
+    const resumed = await promotePdfDocs({
+      dryRun: false,
+      docsAdapter: retryAdapter,
+      outputPath,
+    });
+    expect(resumed.skipped).toHaveLength(2);
+    expect(resumed.created).toHaveLength(2);
+    expect(retryAdapter.createDocInFolder).toHaveBeenCalledTimes(2);
   });
 });

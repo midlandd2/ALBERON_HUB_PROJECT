@@ -30,7 +30,7 @@ ENV DATABASE_URL=file:/app/data/alberon-hub.db
 RUN mkdir -p /app/data/assets && chown -R node:node /app
 
 COPY --from=builder --chown=node:node /app/package.json ./package.json
-COPY --from=builder --chown=node:node /app/next.config.ts ./next.config.ts
+COPY --from=builder --chown=node:node /app/next.config.mjs ./next.config.mjs
 COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 
