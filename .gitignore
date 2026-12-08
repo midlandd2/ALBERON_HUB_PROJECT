@@ -1,0 +1,20 @@
+# Dependencies & Build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Local Data & Scratch
+data/*.db
+data/*.db-*
+data/assets/
+data/promoted-docs.json
+.superpowers/
+.agents/
