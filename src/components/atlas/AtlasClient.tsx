@@ -489,9 +489,19 @@ export function AtlasClient({ worldSlug }: AtlasClientProps) {
     }
   };
 
+  const handleSelectMap = (mapId: string) => {
+    setActiveMapId(mapId);
+    setPlacingMarkerId(null);
+    setEditingRegionId(null);
+    setSelectedRegionId(null);
+    setDraftPoints([]);
+    setMode('view');
+    setError(null);
+  };
+
   const handleGeneratedChildMap = async (generatedMap: AtlasMapRecord) => {
     await fetchAtlas(activeCheckpointRef.current, true);
-    setActiveMapId(generatedMap.id);
+    handleSelectMap(generatedMap.id);
   };
 
   const factionPalette =
@@ -591,13 +601,7 @@ export function AtlasClient({ worldSlug }: AtlasClientProps) {
             editingRegion={editingRegion}
             draftPoints={draftPoints}
             draftColorKey={draftColorKey}
-            onSelectMap={(mapId) => {
-              setActiveMapId(mapId);
-              setPlacingMarkerId(null);
-              setEditingRegionId(null);
-              setDraftPoints([]);
-              setMode('view');
-            }}
+            onSelectMap={handleSelectMap}
             onSelectEntity={(entityId) => setSelectedEntityId(entityId)}
             onSelectRegion={handleSelectRegionOnMap}
             onPlaceMarker={(markerId, xNorm, yNorm) => {
@@ -668,7 +672,7 @@ export function AtlasClient({ worldSlug }: AtlasClientProps) {
             factionPalette={factionPalette}
             savingMarkerId={savingMarkerId}
             onSelectEntity={(entityId) => setSelectedEntityId(entityId)}
-            onSelectMap={(mapId) => setActiveMapId(mapId)}
+            onSelectMap={handleSelectMap}
             onStartPlaceMarker={(markerId) => handleStartPlace(markerId)}
             onUnplaceMarker={(markerId) => {
               void handleUnplaceMarker(markerId);

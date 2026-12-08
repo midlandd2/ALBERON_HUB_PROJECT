@@ -99,7 +99,7 @@ export function TimeSliderBar({
               max={Math.max(0, checkpoints.length - 1)}
               step={1}
               value={activeIndex}
-              disabled={checkpoints.length <= 1 || loading}
+              disabled={checkpoints.length <= 1}
               onChange={(e) => {
                 const idx = Number(e.target.value);
                 const next = checkpoints[idx];
