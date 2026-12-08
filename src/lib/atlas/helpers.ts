@@ -133,3 +133,41 @@ export function getFactionColorLabel(
     colorKey
   );
 }
+
+const CHILD_TO_PARENT_RELATION_TYPES = new Set([
+  'located_in',
+  'part_of',
+  'capital_of',
+]);
+
+/**
+ * Given a relation and a target parent entity ID, returns the child entity ID if
+ * the relation expresses geographic/political containment, or null otherwise.
+ * - `located_in` / `part_of` / `capital_of`: child is `fromEntityId` when `toEntityId === parentEntityId`
+ * - `contains`: child is `toEntityId` when `fromEntityId === parentEntityId`
+ */
+export function getContainmentChildEntityId(
+  rel: {
+    fromEntityId: string;
+    toEntityId: string;
+    relationType: string;
+  },
+  parentEntityId: string
+): string | null {
+  const normalizedType = rel.relationType.trim().toLowerCase();
+  if (
+    rel.toEntityId === parentEntityId &&
+    rel.fromEntityId !== parentEntityId &&
+    CHILD_TO_PARENT_RELATION_TYPES.has(normalizedType)
+  ) {
+    return rel.fromEntityId;
+  }
+  if (
+    rel.fromEntityId === parentEntityId &&
+    rel.toEntityId !== parentEntityId &&
+    normalizedType === 'contains'
+  ) {
+    return rel.toEntityId;
+  }
+  return null;
+}

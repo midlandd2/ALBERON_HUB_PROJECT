@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getContainmentChildEntityId,
   getFactionColorHex,
   insertPolygonVertex,
   latLngToNorm,
@@ -114,6 +115,76 @@ describe('atlas helpers', () => {
       expect(getFactionColorHex('vermelho', customPalette)).toBe('#991b1b');
       expect(getFactionColorHex('desconhecido', customPalette)).toBe('#475569');
       expect(getFactionColorHex('desconhecido')).toBe('#6b7280');
+    });
+  });
+
+  describe('getContainmentChildEntityId', () => {
+    it('accepts located_in, part_of, capital_of (toEntityId=parent) and contains (fromEntityId=parent) while rejecting non-containment relations', () => {
+      expect(
+        getContainmentChildEntityId(
+          {
+            fromEntityId: 'ent-turnarus',
+            toEntityId: 'ent-blackwood',
+            relationType: 'located_in',
+          },
+          'ent-blackwood'
+        )
+      ).toBe('ent-turnarus');
+
+      expect(
+        getContainmentChildEntityId(
+          {
+            fromEntityId: 'ent-district',
+            toEntityId: 'ent-blackwood',
+            relationType: 'part_of',
+          },
+          'ent-blackwood'
+        )
+      ).toBe('ent-district');
+
+      expect(
+        getContainmentChildEntityId(
+          {
+            fromEntityId: 'ent-capital',
+            toEntityId: 'ent-blackwood',
+            relationType: 'capital_of',
+          },
+          'ent-blackwood'
+        )
+      ).toBe('ent-capital');
+
+      expect(
+        getContainmentChildEntityId(
+          {
+            fromEntityId: 'ent-blackwood',
+            toEntityId: 'ent-oatgrave',
+            relationType: 'contains',
+          },
+          'ent-blackwood'
+        )
+      ).toBe('ent-oatgrave');
+
+      expect(
+        getContainmentChildEntityId(
+          {
+            fromEntityId: 'ent-rival',
+            toEntityId: 'ent-blackwood',
+            relationType: 'rival_of',
+          },
+          'ent-blackwood'
+        )
+      ).toBeNull();
+
+      expect(
+        getContainmentChildEntityId(
+          {
+            fromEntityId: 'ent-ally',
+            toEntityId: 'ent-blackwood',
+            relationType: 'ally_of',
+          },
+          'ent-blackwood'
+        )
+      ).toBeNull();
     });
   });
 });

@@ -485,27 +485,41 @@ export function ProposalPreviewModal({
                         Estados por Era ({mutationSummary.counts.eraStates})
                       </h4>
                       <ul className="space-y-1.5">
-                        {proposal.proposedMutations.eraStates.map((st, idx) => (
-                          <li
-                            key={`${st.entityName}-${st.eraCode}-${idx}`}
-                            className="rounded-lg border border-stone-800 bg-stone-950/70 p-2"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-medium text-stone-100">
-                                {st.entityName}
-                              </span>
-                              <span className="text-[11px] text-amber-300">
-                                {st.eraCode}
-                                {st.yearFrom !== null && st.yearFrom !== undefined
-                                  ? ` · ${st.yearFrom}`
-                                  : ''}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-stone-400">
-                              {st.statusLabel} ({st.alignmentColorKey})
-                            </p>
-                          </li>
-                        ))}
+                        {proposal.proposedMutations.eraStates.map((st, idx) => {
+                          const stCanon = CANON_STATUS_META[st.canonStatus];
+                          return (
+                            <li
+                              key={`${st.entityName}-${st.eraCode}-${idx}`}
+                              className="rounded-lg border border-stone-800 bg-stone-950/70 p-2"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-medium text-stone-100">
+                                  {st.entityName}
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[11px] text-amber-300">
+                                    {st.eraCode}
+                                    {st.yearFrom !== null &&
+                                    st.yearFrom !== undefined
+                                      ? ` · ${st.yearFrom}`
+                                      : ''}
+                                  </span>
+                                  <span
+                                    className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-stone-950"
+                                    style={{
+                                      backgroundColor: stCanon.badgeColor,
+                                    }}
+                                  >
+                                    {stCanon.label}
+                                  </span>
+                                </div>
+                              </div>
+                              <p className="mt-0.5 text-stone-400">
+                                {st.statusLabel} ({st.alignmentColorKey})
+                              </p>
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   )}
@@ -516,23 +530,40 @@ export function ProposalPreviewModal({
                         Relações ({mutationSummary.counts.relations})
                       </h4>
                       <ul className="space-y-1">
-                        {proposal.proposedMutations.relations.map((rel, idx) => (
-                          <li
-                            key={`${rel.fromName}-${rel.toName}-${idx}`}
-                            className="rounded-lg border border-stone-800 bg-stone-950/70 px-2.5 py-1.5 text-stone-300"
-                          >
-                            <strong>{rel.fromName}</strong>{' '}
-                            <span className="text-amber-400">
-                              [{rel.relationType}]
-                            </span>{' '}
-                            <strong>{rel.toName}</strong>
-                            {rel.isSecret && (
-                              <span className="ml-1.5 rounded bg-purple-950/80 px-1 py-0.5 text-[10px] text-purple-200">
-                                Segredo
-                              </span>
-                            )}
-                          </li>
-                        ))}
+                        {proposal.proposedMutations.relations.map(
+                          (rel, idx) => {
+                            const relCanon = CANON_STATUS_META[rel.canonStatus];
+                            return (
+                              <li
+                                key={`${rel.fromName}-${rel.toName}-${idx}`}
+                                className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-stone-800 bg-stone-950/70 px-2.5 py-1.5 text-stone-300"
+                              >
+                                <div>
+                                  <strong>{rel.fromName}</strong>{' '}
+                                  <span className="text-amber-400">
+                                    [{rel.relationType}]
+                                  </span>{' '}
+                                  <strong>{rel.toName}</strong>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <span
+                                    className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-stone-950"
+                                    style={{
+                                      backgroundColor: relCanon.badgeColor,
+                                    }}
+                                  >
+                                    {relCanon.label}
+                                  </span>
+                                  {rel.isSecret && (
+                                    <span className="rounded bg-purple-950/80 px-1.5 py-0.5 text-[10px] font-semibold text-purple-200">
+                                      Segredo
+                                    </span>
+                                  )}
+                                </div>
+                              </li>
+                            );
+                          }
+                        )}
                       </ul>
                     </div>
                   )}
@@ -544,30 +575,48 @@ export function ProposalPreviewModal({
                       </h4>
                       <ul className="space-y-1.5">
                         {proposal.proposedMutations.timelineEvents.map(
-                          (ev, idx) => (
-                            <li
-                              key={`${ev.title}-${idx}`}
-                              className="rounded-lg border border-stone-800 bg-stone-950/70 p-2"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-medium text-stone-100">
-                                  {ev.title}
-                                </span>
-                                <span className="text-[11px] text-stone-400">
-                                  {ev.eraCode}
-                                  {ev.year !== null && ev.year !== undefined
-                                    ? ` ${ev.year}`
-                                    : ''}{' '}
-                                  · {ev.datePrecision}
-                                </span>
-                              </div>
-                              {ev.description && (
-                                <p className="mt-0.5 text-stone-400">
-                                  {ev.description}
-                                </p>
-                              )}
-                            </li>
-                          )
+                          (ev, idx) => {
+                            const evCanon = CANON_STATUS_META[ev.canonStatus];
+                            return (
+                              <li
+                                key={`${ev.title}-${idx}`}
+                                className="rounded-lg border border-stone-800 bg-stone-950/70 p-2"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-medium text-stone-100">
+                                    {ev.title}
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[11px] text-stone-400">
+                                      {ev.eraCode}
+                                      {ev.year !== null && ev.year !== undefined
+                                        ? ` ${ev.year}`
+                                        : ''}{' '}
+                                      · {ev.datePrecision}
+                                    </span>
+                                    <span
+                                      className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-stone-950"
+                                      style={{
+                                        backgroundColor: evCanon.badgeColor,
+                                      }}
+                                    >
+                                      {evCanon.label}
+                                    </span>
+                                    {ev.isSecret && (
+                                      <span className="rounded bg-purple-950/80 px-1.5 py-0.5 text-[10px] font-semibold text-purple-200">
+                                        Segredo
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                {ev.description && (
+                                  <p className="mt-0.5 text-stone-400">
+                                    {ev.description}
+                                  </p>
+                                )}
+                              </li>
+                            );
+                          }
                         )}
                       </ul>
                     </div>

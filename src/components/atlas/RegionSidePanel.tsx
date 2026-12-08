@@ -3,7 +3,10 @@
 import { useEffect, useState } from 'react';
 import { CANON_STATUS_META, isValidCanonStatus } from '@/lib/canon/protocol';
 import type { FactionPalette } from '@/lib/atlas/helpers';
-import { getFactionColorHex } from '@/lib/atlas/helpers';
+import {
+  getContainmentChildEntityId,
+  getFactionColorHex,
+} from '@/lib/atlas/helpers';
 import type {
   AtlasMapRecord,
   AtlasMarkerRecord,
@@ -48,16 +51,17 @@ export function RegionSidePanel({
   const [generateError, setGenerateError] = useState<string | null>(null);
 
   useEffect(() => {
+    setDetail(null);
+    setError(null);
+    setGenerateError(null);
+
     if (!selectedEntityId) {
-      setDetail(null);
-      setError(null);
+      setLoading(false);
       return;
     }
 
     let cancelled = false;
     setLoading(true);
-    setError(null);
-    setGenerateError(null);
 
     fetch(
       `/api/worlds/${encodeURIComponent(worldSlug)}/entities/${encodeURIComponent(
@@ -162,11 +166,25 @@ export function RegionSidePanel({
       : null;
 
   const childSettlements =
-    detail?.relations.filter(
-      (rel) =>
-        rel.toEntityId === selectedEntityId &&
-        (rel.fromEntityType === 'settlement' || rel.fromEntityType === 'region')
-    ) ?? [];
+    detail?.relations
+      .map((rel) => {
+        if (!selectedEntityId) return null;
+        const childId = getContainmentChildEntityId(rel, selectedEntityId);
+        if (!childId) return null;
+        const isFromChild = childId === rel.fromEntityId;
+        const childType = isFromChild ? rel.fromEntityType : rel.toEntityType;
+        const childName = isFromChild ? rel.fromEntityName : rel.toEntityName;
+        if (childType !== 'settlement' && childType !== 'region') {
+          return null;
+        }
+        return {
+          id: rel.id,
+          childEntityId: childId,
+          childEntityName: childName,
+          relationType: rel.relationType,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null) ?? [];
 
   return (
     <aside
@@ -278,16 +296,16 @@ export function RegionSidePanel({
             Assentamentos &amp; Sub-regiões ({childSettlements.length})
           </h4>
           <ul className="space-y-1">
-            {childSettlements.map((rel) => (
-              <li key={rel.id}>
+            {childSettlements.map((item) => (
+              <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => onSelectEntity(rel.fromEntityId)}
+                  onClick={() => onSelectEntity(item.childEntityId)}
                   className="flex w-full items-center justify-between rounded-md border border-stone-800 bg-stone-950/60 px-2.5 py-1.5 text-left text-xs text-stone-200 transition hover:border-amber-700/60 hover:text-amber-200"
                 >
-                  <span>{rel.fromEntityName}</span>
+                  <span>{item.childEntityName}</span>
                   <span className="text-[10px] text-stone-400">
-                    {rel.relationType}
+                    {item.relationType}
                   </span>
                 </button>
               </li>

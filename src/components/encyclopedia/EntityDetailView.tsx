@@ -491,7 +491,7 @@ export function EntityDetailView({
                         {marker.placementStatus === 'PLACED' &&
                         marker.xNorm !== null &&
                         marker.yNorm !== null
-                          ? `Posicionado (${Math.round(marker.xNorm * 100)}%, ${Math.round(marker.yNorm * 100)}%)`
+                          ? `Posicionado (${Math.round(marker.xNorm / 10)}%, ${Math.round(marker.yNorm / 10)}%)`
                           : 'Aguardando posicionamento no mapa'}
                       </div>
                     </div>

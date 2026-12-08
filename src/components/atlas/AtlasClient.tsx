@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AtlasCheckpoint,
@@ -29,6 +30,10 @@ interface AtlasClientProps {
 }
 
 export function AtlasClient({ worldSlug }: AtlasClientProps) {
+  const searchParams = useSearchParams();
+  const requestedMapId = searchParams.get('mapId');
+  const requestedEntityId = searchParams.get('entityId');
+
   const [atlas, setAtlas] = useState<AtlasPayload | null>(null);
   const [entities, setEntities] = useState<EntitySummaryOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,6 +59,7 @@ export function AtlasClient({ worldSlug }: AtlasClientProps) {
   const activeCheckpointRef = useRef<AtlasCheckpoint | null>(null);
   const hasLoadedRef = useRef(false);
   const atlasRequestSeqRef = useRef(0);
+  const lastAppliedDeepLinkRef = useRef<string | null>(null);
 
   const buildAtlasUrl = useCallback(
     (checkpoint?: AtlasCheckpoint | null) => {
@@ -109,6 +115,12 @@ export function AtlasClient({ worldSlug }: AtlasClientProps) {
         activeCheckpointRef.current = data.activeCheckpoint;
 
         setActiveMapId((prev) => {
+          if (
+            requestedMapId &&
+            data.maps.some((m) => m.id === requestedMapId)
+          ) {
+            return requestedMapId;
+          }
           if (prev && data.maps.some((m) => m.id === prev)) {
             return prev;
           }
@@ -147,10 +159,31 @@ export function AtlasClient({ worldSlug }: AtlasClientProps) {
   }, [worldSlug]);
 
   useEffect(() => {
+    hasLoadedRef.current = false;
+    activeCheckpointRef.current = null;
+    lastAppliedDeepLinkRef.current = null;
+    setActiveMapId(null);
+    setSelectedEntityId(null);
+    setSelectedRegionId(null);
     void fetchAtlas(null, false);
     void fetchEntityOptions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [worldSlug]);
+
+  useEffect(() => {
+    if (!atlas) return;
+    if (!requestedMapId && !requestedEntityId) return;
+    const deepLinkKey = `${worldSlug}::${requestedMapId ?? ''}::${requestedEntityId ?? ''}`;
+    if (lastAppliedDeepLinkRef.current === deepLinkKey) return;
+    lastAppliedDeepLinkRef.current = deepLinkKey;
+
+    if (requestedMapId && atlas.maps.some((m) => m.id === requestedMapId)) {
+      setActiveMapId(requestedMapId);
+    }
+    if (requestedEntityId) {
+      setSelectedEntityId(requestedEntityId);
+    }
+  }, [atlas, worldSlug, requestedMapId, requestedEntityId]);
 
   useEffect(() => {
     const handleAtlasRefresh = () => {

@@ -97,6 +97,13 @@ export function LivingUpdateBar({
   }, []);
 
   useEffect(() => {
+    setError(null);
+    setAuthRequired(false);
+    setLinkedQuestionId(null);
+    setLinkedQuestionLabel(null);
+  }, [worldSlug]);
+
+  useEffect(() => {
     const handleCustomPrefill = (event: Event) => {
       const custom = event as CustomEvent<PrefillUpdateEventDetail>;
       if (custom.detail) {

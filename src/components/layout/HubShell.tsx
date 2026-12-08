@@ -128,6 +128,16 @@ export function HubShell({ worldSlug, children }: HubShellProps) {
   }, [worldSlug]);
 
   useEffect(() => {
+    setSyncFeedback(null);
+    setProposalQueue([]);
+    setQueueIndex(0);
+    setPendingProposals([]);
+    setDocTitlesById({});
+    setOpenQuestionsCount(0);
+    setNewWorldError(null);
+  }, [worldSlug]);
+
+  useEffect(() => {
     void loadWorlds();
     void loadShellCounts();
   }, [loadWorlds, loadShellCounts]);
@@ -399,7 +409,7 @@ export function HubShell({ worldSlug, children }: HubShellProps) {
                 >
                   <span>{item.label}</span>
                   {item.badge !== null && (
-                    <span className="rounded-full bg-amber-500 px-1.5 py-0.2 text-[10px] font-bold text-stone-950">
+                    <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-stone-950">
                       {item.badge}
                     </span>
                   )}

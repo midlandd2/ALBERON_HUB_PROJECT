@@ -10,6 +10,7 @@ import {
   eras,
   maps,
 } from '@/db/schema';
+import { getContainmentChildEntityId } from '@/lib/atlas/helpers';
 import { getEnv } from '@/lib/env';
 import type { StorageAdapter } from '@/lib/storage';
 
@@ -264,8 +265,9 @@ export async function generateRegionOrCityVisual(
   const childSettlementIds = new Set<string>();
   for (const rel of relatedRows) {
     if (!GROUNDED_CANON_STATUSES.has(rel.canonStatus)) continue;
-    if (rel.toEntityId === entityId && rel.fromEntityId !== entityId) {
-      childSettlementIds.add(rel.fromEntityId);
+    const childId = getContainmentChildEntityId(rel, entityId);
+    if (childId) {
+      childSettlementIds.add(childId);
     }
   }
 
